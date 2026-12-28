@@ -11,7 +11,10 @@ async def async_get_config_entry_diagnostics(
     hass: HomeAssistant, entry: HomeBoxConfigEntry
 ) -> dict[str, Any]:
     """Return capabilities without credentials or network identifiers."""
-    coordinator = entry.runtime_data
+    coordinator = getattr(entry, "runtime_data", None)
+    if coordinator is None:
+        # The entry has never been set up successfully.
+        return {"last_update_success": False}
     data = coordinator.data
     return {
         "last_update_success": coordinator.last_update_success,

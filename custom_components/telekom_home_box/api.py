@@ -13,6 +13,7 @@ from sagemcom_api.enums import ApiMode, EncryptionMethod
 from sagemcom_api.exceptions import (
     AccessRestrictionException,
     BadRequestException,
+    UnknownException,
     UnknownPathException,
     UnsupportedHostException,
 )
@@ -26,11 +27,14 @@ OPTIONAL_PATHS = {
     "ethernet": "Device/Ethernet/Interfaces",
     "radios": "Device/WiFi/Radios",
 }
+# Failures of one optional read, which must not discard the other readings.
 UNAVAILABLE_PATH = (
     UnknownPathException,
+    UnknownException,
     BadRequestException,
     UnsupportedHostException,
     AccessRestrictionException,
+    TypeError,  # The client does not check for null or missing response values.
 )
 
 
@@ -108,9 +112,6 @@ async def fetch_readings(host: str, username: str, password: str, ssl: bool) -> 
             hosts = [device.active for device in devices]
         except UNAVAILABLE_PATH:
             _LOGGER.debug("Gateway does not expose the host list")
-        except TypeError:
-            # The client iterates the host list unchecked and fails when it is null.
-            _LOGGER.debug("Gateway returned an invalid host list")
         try:
             groups = await client.get_values_by_xpaths(
                 OPTIONAL_PATHS,

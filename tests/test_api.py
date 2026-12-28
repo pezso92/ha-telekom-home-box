@@ -6,7 +6,8 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestServer
-from sagemcom_api.exceptions import UnknownPathException
+from sagemcom_api.exceptions import UnknownException, UnknownPathException
+from sagemcom_api.models import DeviceInfo
 
 from custom_components.telekom_home_box import api
 
@@ -124,8 +125,9 @@ async def test_logout_on_read_failure():
     client.__aexit__.assert_awaited_once()
 
 
-async def test_optional_path_fallback():
-    """Keep available metrics when one optional path is restricted."""
+@pytest.mark.parametrize("error", [UnknownPathException, UnknownException, TypeError])
+async def test_optional_path_fallback(error):
+    """Keep available metrics when one optional path fails."""
     client = AsyncMock()
     client.__aenter__.return_value = client
     client.get_device_info.return_value = SimpleNamespace(
@@ -137,12 +139,12 @@ async def test_optional_path_fallback():
         software_version=None,
     )
     client.get_hosts.return_value = []
-    client.get_values_by_xpaths.side_effect = UnknownPathException()
+    client.get_values_by_xpaths.side_effect = error()
 
     async def get_path(path):
         if "Optical" in path:
             return [{"alias": "OPTICAL0", "status": "UP"}]
-        raise UnknownPathException()
+        raise error()
 
     client.get_value_by_xpath.side_effect = get_path
     with patch.object(api, "SagemcomClient", return_value=client):
@@ -150,3 +152,15 @@ async def test_optional_path_fallback():
     assert data.readings["optical_optical0_link"].value is True
     assert data.readings["connected_devices"].value == 0
     client.logout.assert_awaited_once()
+
+
+async def test_host_list_error_keeps_other_readings():
+    """Keep the other readings when the host list fails with an unlisted error."""
+    client = AsyncMock()
+    client.__aenter__.return_value = client
+    client.get_device_info.return_value = DeviceInfo(up_time=10)
+    client.get_hosts.side_effect = UnknownException()
+    client.get_values_by_xpaths.return_value = {}
+    with patch.object(api, "SagemcomClient", return_value=client):
+        data = await api.fetch_readings("router", "admin", "password", False)
+    assert set(data.readings) == {"uptime"}
