@@ -12,7 +12,7 @@ This is an unofficial community project. Full end-to-end testing on real devices
 
 Available sensors depend on the gateway firmware and account permissions.
 
-- Internet connection in use: primary, mobile backup or offline
+- Active WAN interface: primary, mobile backup or both down. The gateway reports this state, which does not establish internet reachability.
 - Internet traffic in total and for the current day
 - Uptime, restart count and connected-device count
 - Optical link state, received signal, transmit power, temperature, voltage and laser current

@@ -12,7 +12,7 @@ Ez egy közösségi projekt, a Telekom és a Sagemcom nem hivatalos terméke. A 
 
 A megjelenő érzékelők a router firmware-étől és a hozzáférési jogoktól függenek.
 
-- Internetkapcsolat módja: elsődleges, mobil tartalék vagy nincs kapcsolat
+- Az aktív WAN-interfész: elsődleges, mobil tartalék vagy mindkettő leállva. Ez a router által jelentett állapot, az internet elérhetőségét nem igazolja.
 - Internetforgalom összesen és aznap
 - Üzemidő, újraindítások és csatlakozott eszközök száma
 - Optikai kapcsolat állapota, jelszint, adóteljesítmény, hőmérséklet, feszültség és lézeráram

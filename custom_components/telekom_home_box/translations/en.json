@@ -92,11 +92,11 @@
         "name": "{interface} channel"
       },
       "internet_connection": {
-        "name": "Internet connection",
+        "name": "WAN connection",
         "state": {
           "primary": "Primary",
           "backup": "Mobile backup",
-          "offline": "Offline"
+          "offline": "Interfaces down"
         }
       },
       "internet_received": {

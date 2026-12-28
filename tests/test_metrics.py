@@ -99,22 +99,32 @@ def test_missing_fields_and_duplicate_aliases():
 
 
 @pytest.mark.parametrize(
-    ("primary", "backup", "has_backup", "expected"),
+    ("primary", "backup", "expected"),
     [
-        (True, False, True, "primary"),
-        (True, True, True, "primary"),
-        (False, True, True, "backup"),
-        (None, True, True, "backup"),
-        (False, False, True, "offline"),
-        (False, None, False, "offline"),
-        (False, None, True, None),
-        (None, False, True, None),
-        (None, None, False, None),
+        (True, False, "primary"),
+        (True, True, "primary"),
+        (True, None, "primary"),
+        (False, True, "backup"),
+        (False, False, "offline"),
+        (False, None, None),
+        (None, True, None),
+        (None, False, None),
+        (None, None, None),
     ],
 )
-def test_internet_connection(primary, backup, has_backup, expected):
-    """Report offline only when no WAN interface can be in use."""
-    assert internet_connection(primary, backup, has_backup) == expected
+def test_internet_connection(primary, backup, expected):
+    """Never guess when a state is unknown."""
+    assert internet_connection(primary, backup) == expected
+
+
+@pytest.mark.parametrize(
+    "backup", [[], [{"alias": "IP_BACKUP"}], [{"alias": "IP_BACKUP", "status": "UNKNOWN"}]]
+)
+def test_missing_backup_state_is_not_offline(backup):
+    """A missing backup interface may be unsupported or an incomplete response."""
+    internet = [{"alias": "IP_DATA", "status": "DOWN"}, *backup]
+    readings = build_readings(None, None, None, {"internet": internet})
+    assert readings["internet_connection"].value is None
 
 
 def test_internet_readings_use_only_the_wan_interface():

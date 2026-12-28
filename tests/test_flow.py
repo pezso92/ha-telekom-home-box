@@ -214,7 +214,10 @@ async def test_internet_entities(hass, gateway):
         "stats": {"bytes_received": "5000", "current_day": {"bytes_received": "1000"}},
     }
     for status, expected in (("UP", "primary"), ("DOWN", "offline")):
-        internet = [{**interface, "status": status}]
+        internet = [
+            {**interface, "status": status},
+            {"alias": "IP_BACKUP", "status": "LOWERLAYERDOWN"},
+        ]
         fetch.return_value = replace(
             fetch.return_value, readings=build_readings(500, None, [True], {"internet": internet})
         )

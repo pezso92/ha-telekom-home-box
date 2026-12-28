@@ -79,15 +79,15 @@ def optical_quality(signal: float, lower: float, upper: float) -> str | None:
     return "normal"
 
 
-def internet_connection(primary: bool | None, backup: bool | None, has_backup: bool) -> str | None:
-    """Name the WAN interface in use, or None when the gateway does not say."""
+def internet_connection(primary: bool | None, backup: bool | None) -> str | None:
+    """Name the active WAN interface, or None when the reported states do not prove it."""
+    if primary is None:
+        return None
     if primary:
         return "primary"
-    if backup:
-        return "backup"
-    if primary is False and (backup is False or not has_backup):
-        return "offline"
-    return None
+    if backup is None:
+        return None
+    return "backup" if backup else "offline"
 
 
 def _internet_readings(value: Any) -> list[Reading]:
@@ -103,7 +103,6 @@ def _internet_readings(value: Any) -> list[Reading]:
         state = internet_connection(
             link_state(primary["status"]),
             link_state(backup.get("status")) if backup is not None else None,
-            backup is not None,
         )
         readings.append(
             Reading(
