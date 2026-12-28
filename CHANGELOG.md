@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.7
+
+- Add a persistent switch to pause router access before opening the web interface.
+- Avoid automatic re-login or logout after a session is rejected. Show a Home Assistant repair notice when access needs to be resumed.
+- Retry temporary session limits and uncertain login or logout after a cooldown. Keep successful readings after an unconfirmed logout.
+- Distinguish unreachable routers from uncertain logins and clear expired cooldown notices.
+- Add a Reconfigure flow for connection settings, with gateway identity verification and optional password retention.
+- Update device registry access for current Home Assistant versions and improve Hungarian and English guidance.
+
+Automated tests, HACS and hassfest validation cover Home Assistant 2025.12.5 and 2026.12.3. Single-session behavior and pause/resume still need real-router verification. Firmware may evict a web session on login, so pause access before opening the router UI.
+
 ## 0.1.6
 
 - Add a WAN interface status sensor based on IP_DATA and IP_BACKUP. Unknown states remain unavailable.
