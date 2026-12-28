@@ -12,7 +12,7 @@ Ez egy közösségi projekt, a Telekom és a Sagemcom nem hivatalos terméke. A 
 
 A megjelenő érzékelők a router firmware-étől és a hozzáférési jogoktól függenek.
 
-- Az aktív WAN-interfész: elsődleges, mobil tartalék vagy mindkettő leállva. Ez a router által jelentett állapot, az internet elérhetőségét nem igazolja.
+- Az aktív WAN-interfész: elsődleges, mobil tartalék vagy mindkettő leállva. Ez a router által jelentett állapot, az internet elérhetőségét nem igazolja. Ha mindkettő aktív, az elsődlegest mutatja.
 - Internetforgalom összesen és aznap
 - Üzemidő, újraindítások és csatlakozott eszközök száma
 - Optikai kapcsolat állapota, jelszint, adóteljesítmény, hőmérséklet, feszültség és lézeráram
@@ -28,7 +28,7 @@ A router által nem közölt adatokhoz nem készül érzékelő. Egyes diagnoszt
 Home Assistant 2026.11-től a **Marketplace** kezeli a közösségi integrációkat. A korábbi HACS-telepítések és egyéni tárolók automatikusan átkerülnek.
 
 1. Nyisd meg a **Beállítások → Marketplace** oldalt.
-2. Ha a katalógusban megtalálod a **Telekom Home Box Monitor** nevet, nyisd meg. Amíg a tároló nincs a katalógusban, a jobb felső **Hozzáadás hivatkozásból** (Add from link) menüben add meg a [GitHub-tárolót](https://github.com/pezso92/ha-telekom-home-box), majd válaszd a **Hozzáadás** lehetőséget. Ha típust kér, válaszd az **Integration** típust.
+2. Ha a katalógusban megtalálod a **Telekom Home Box Monitor** nevet, nyisd meg. Amíg a tároló nincs a katalógusban, a jobb felső **Hozzáadás hivatkozásból** (Add from link) menüben add meg a [GitHub-tárolót](https://github.com/pezso92/ha-telekom-home-box), majd válaszd a **Hozzáadás** lehetőséget. Ha típust kér, válaszd az **Integration** típust. A hivatkozásból való hozzáadáshoz GitHub-fiókot kell csatlakoztatnod.
 3. Nyisd meg a tároló oldalát, majd válaszd a **Telepítés** lehetőséget. Ha a HA újraindítást kér, indítsd újra a Home Assistantot a javítási értesítésből.
 4. A telepítés után általában megnyílik a beállítás. Ha bezártad, menj a **Beállítások → Eszközök és szolgáltatások → Integráció hozzáadása** menübe, és keress rá a **Telekom Home Box Monitor** névre.
 5. Add meg a router helyi címét és a webes felület belépési adatait. Az alapértékek `192.168.1.1` és `admin`. Ha nálad eltérnek, írd át őket.
@@ -55,7 +55,8 @@ Saját irányítópulthoz használhatod a [minta Markdown-kártyát](docs/dashbo
 
 ## Ha nem sikerül a csatlakozás
 
-- Ha telepítés után nem találod az integrációt, ellenőrizd a Marketplace **Telepítve** listáját, majd az **Integráció hozzáadása** keresőjét. Ha továbbra sincs ott, nézd meg a **Beállítások → Rendszer → Naplók** alatt a `telekom_home_box` hibákat, és ellenőrizd a Home Assistant verzióját.\n- Ellenőrizd a router helyi címét és a belépési adatokat. A Home Assistantnak el kell érnie a routert.
+- Ha telepítés után nem találod az integrációt, ellenőrizd a Marketplace **Telepítve** listáját, majd az **Integráció hozzáadása** keresőjét. Ha továbbra sincs ott, nézd meg a **Beállítások → Rendszer → Naplók** alatt a `telekom_home_box` hibákat, és ellenőrizd a Home Assistant verzióját.
+- Ellenőrizd a router helyi címét és a belépési adatokat. A Home Assistantnak el kell érnie a routert.
 - Az 5670 egyszerre csak egy bejelentkezést enged. Amíg a router webes felületén be vagy jelentkezve, az érzékelők elérhetetlenek lehetnek. Ha végeztél, jelentkezz ki. Kijelentkezés nélkül a router kb. 5 perc után zárja le a munkamenetet.
 - Ha a webes felület foglaltságot jelez, várj néhány másodpercet, vagy tiltsd le átmenetileg az integrációt.
 - Sikertelen belépés vagy ideiglenes zárolás után ne próbálkozz gyorsan egymás után.
@@ -73,6 +74,6 @@ Az integráció saját ikont is tartalmaz. A helyi márkaképek megjelenítésé
 
 A kliens működését szimulált XMO-válaszokkal teszteltük. Az alapul szolgáló Python-kliens a Magyar Telekom 5670-et SHA-512 móddal jelöli. Az optikai mezők értelmezését egy valódi 5670 V2-ről [nyilvánosan megosztott mintaadattal](https://github.com/hagyopatrik/ha-sagemcom-wan) is összevetettük. A valódi 5670 és 5670 V2 eszközök teljes körű ellenőrzése még szükséges, különösen a mobil tartalékra váltás esetén.
 
-A teszteléshez Python 3.13, `homeassistant==2025.12.5`, `sagemcom_api==1.7.0`, `pytest`, `pytest-asyncio` és `ruff` szükséges. Futtasd a `python -m pytest -q` és `ruff check custom_components tests` parancsokat.
+A teszteléshez Python 3.13 és `homeassistant==2025.12.5`, vagy Python 3.14 és `homeassistant==2026.12.3`, továbbá `sagemcom_api==1.7.0`, `pytest`, `pytest-asyncio` és `ruff` szükséges. Futtasd a `python -m pytest -q` és `ruff check custom_components tests` parancsokat.
 
 A projekt a [python-sagemcom-api](https://github.com/iMicknl/python-sagemcom-api) kliensre épül. Az optikai mezők értelmezéséhez a [sagemcom_fast_exporter](https://github.com/hairyhenderson/sagemcom_fast_exporter) forrása szolgált támpontként. A projekt [MIT licencű](LICENSE).

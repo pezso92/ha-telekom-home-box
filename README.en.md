@@ -12,7 +12,7 @@ This is an unofficial community project. Full end-to-end testing on real devices
 
 Available sensors depend on the gateway firmware and account permissions.
 
-- Active WAN interface: primary, mobile backup or both down. The gateway reports this state, which does not establish internet reachability.
+- Active WAN interface: primary, mobile backup or both down. The gateway reports this state, which does not establish internet reachability. If both are up, the sensor shows primary.
 - Internet traffic in total and for the current day
 - Uptime, restart count and connected-device count
 - Optical link state, received signal, transmit power, temperature, voltage and laser current
@@ -28,7 +28,7 @@ No sensor is created for missing data. Some diagnostic sensors are disabled by d
 Home Assistant 2026.11 and newer use the **Marketplace** for community integrations. Existing HACS installations and custom repositories migrate automatically.
 
 1. Open **Settings → Marketplace**.
-2. If **Telekom Home Box Monitor** is in the catalog, open it. Until the repository is listed, use **Add from link** in the top-right menu and enter the [GitHub repository](https://github.com/pezso92/ha-telekom-home-box). Select **Add**, and choose **Integration** if asked for a type.
+2. If **Telekom Home Box Monitor** is in the catalog, open it. Until the repository is listed, use **Add from link** in the top-right menu and enter the [GitHub repository](https://github.com/pezso92/ha-telekom-home-box). Select **Add**, and choose **Integration** if asked for a type. Adding from a link requires connecting a GitHub account.
 3. Open the repository page and select **Install**. If Home Assistant requests a restart, use the repair notification to restart it.
 4. The setup flow normally opens after installation. If you closed it, go to **Settings → Devices & services → Add integration** and search for **Telekom Home Box Monitor**.
 5. Enter the gateway's local address and web-interface credentials. The defaults are `192.168.1.1` and `admin`. Change them if your setup differs.
@@ -55,7 +55,8 @@ You can use the [example Markdown card](docs/dashboard.yaml) in your dashboard. 
 
 ## Troubleshooting
 
-- If the integration is missing after installation, check the Marketplace **Installed** list and search under **Add integration**. If it is still missing, check **Settings → System → Logs** for `telekom_home_box` errors and check your Home Assistant version.\n- Check the local gateway address and login details. Home Assistant must be able to reach the gateway.
+- If the integration is missing after installation, check the Marketplace **Installed** list and search under **Add integration**. If it is still missing, check **Settings → System → Logs** for `telekom_home_box` errors and check your Home Assistant version.
+- Check the local gateway address and login details. Home Assistant must be able to reach the gateway.
 - The 5670 allows only one login at a time. While you are logged in to its web interface, the sensors can be unavailable. Log out when you are done. Without a logout, the gateway ends the session after about 5 minutes.
 - If the web interface reports that it is busy, wait a few seconds or temporarily disable the integration.
 - After a failed login or temporary lock, avoid repeated quick attempts.
@@ -73,6 +74,6 @@ The integration includes its own icon. Local brand images are supported by Home 
 
 The client has been tested with simulated XMO responses. The underlying Python client lists the Magyar Telekom 5670 with SHA-512 authentication. Optical field interpretation was also compared with [publicly shared sample data](https://github.com/hagyopatrik/ha-sagemcom-wan) from a real 5670 V2. Real-device testing on the 5670 and 5670 V2 is still needed, especially for the switch to mobile backup.
 
-Use Python 3.13, `homeassistant==2025.12.5`, `sagemcom_api==1.7.0`, `pytest`, `pytest-asyncio` and `ruff`. Run `python -m pytest -q` and `ruff check custom_components tests`.
+Use Python 3.13 with `homeassistant==2025.12.5` or Python 3.14 with `homeassistant==2026.12.3`, plus `sagemcom_api==1.7.0`, `pytest`, `pytest-asyncio` and `ruff`. Run `python -m pytest -q` and `ruff check custom_components tests`.
 
 The integration uses [python-sagemcom-api](https://github.com/iMicknl/python-sagemcom-api). Optical field interpretation was informed by [sagemcom_fast_exporter](https://github.com/hairyhenderson/sagemcom_fast_exporter). Licensed under the [MIT License](LICENSE).
