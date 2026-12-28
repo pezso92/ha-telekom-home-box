@@ -18,6 +18,16 @@
           "username": "Router username",
           "password": "Router password"
         }
+      },
+      "reconfigure": {
+        "title": "Reconfigure router",
+        "description": "Update the connection settings for this router. Leave the password empty to keep the current one.",
+        "data": {
+          "host": "Router IP address or hostname (optional port)",
+          "username": "Router username",
+          "password": "New router password (optional)",
+          "ssl": "Use HTTPS (with a verifiable certificate)"
+        }
       }
     },
     "error": {
@@ -32,7 +42,9 @@
     },
     "abort": {
       "already_configured": "This gateway is already configured.",
-      "reauth_successful": "Reauthentication succeeded."
+      "reauth_successful": "Reauthentication succeeded.",
+      "unique_id_mismatch": "The address points to a different gateway. Add it as a new integration instead.",
+      "reconfigure_successful": "The connection settings were updated."
     }
   },
   "options": {

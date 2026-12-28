@@ -99,6 +99,41 @@ class TelekomHomeBoxFlow(config_entries.ConfigFlow, domain=DOMAIN):
         """Start reauthentication."""
         return await self.async_step_reauth_confirm()
 
+    async def async_step_reconfigure(self, user_input: dict[str, Any] | None = None):
+        """Update the connection settings for the same gateway."""
+        entry = self._get_reconfigure_entry()
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            data = {**entry.data, **user_input}
+            # An empty password keeps the existing credential without exposing it in the form.
+            data[CONF_PASSWORD] = user_input.get(CONF_PASSWORD) or entry.data[CONF_PASSWORD]
+            try:
+                data[CONF_HOST] = normalize_host(data[CONF_HOST])
+            except ValueError:
+                errors[CONF_HOST] = "invalid_host"
+            else:
+                identity, error = await _validate(data)
+                if error:
+                    errors["base"] = error
+                elif identity is not None:
+                    await self.async_set_unique_id(identity["id"])
+                    self._abort_if_unique_id_mismatch()
+                    return self.async_update_reload_and_abort(entry, data=data)
+
+        defaults = {**entry.data, **(user_input or {})}
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(CONF_HOST, default=defaults[CONF_HOST]): str,
+                    vol.Required(CONF_USERNAME, default=defaults[CONF_USERNAME]): str,
+                    vol.Optional(CONF_PASSWORD): PASSWORD_SELECTOR,
+                    vol.Required(CONF_SSL, default=defaults[CONF_SSL]): bool,
+                }
+            ),
+            errors=errors,
+        )
+
     async def async_step_reauth_confirm(self, user_input: dict[str, Any] | None = None):
         """Update credentials for the same gateway."""
         entry = self._get_reauth_entry()

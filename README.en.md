@@ -43,6 +43,10 @@ Enable HTTPS only if the gateway supports it with a verifiable certificate.
 
 Copy `custom_components/telekom_home_box` into the `custom_components` folder of your Home Assistant configuration directory. Restart Home Assistant and follow steps 4–5 above to add the integration.
 
+## Change connection settings
+
+In **Devices & services**, open the Telekom Home Box Monitor menu and select **Reconfigure**. You can change the address, username, password and HTTPS setting. Leave the password blank to keep the current one. The integration checks that the connection still points to the same gateway.
+
 ## Signal quality and dashboards
 
 Signal quality uses the thresholds reported by the gateway. A value at or beyond either threshold is critical, a value within 1 dB of a threshold is a warning, and other values are normal. This is an informational classification. No quality sensor is created without valid thresholds.

@@ -171,6 +171,91 @@ async def test_reauth_reloads_once(hass, gateway):
     assert fetch.await_count == 1
 
 
+async def test_reconfigure_updates_existing_gateway(hass, gateway):
+    """Change the address while retaining the stored password and entry."""
+    entry, fetch = gateway
+    entry_id = entry.entry_id
+    fetch.reset_mock()
+    flow = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": "reconfigure", "entry_id": entry_id}
+    )
+    assert flow["step_id"] == "reconfigure"
+    assert "test" not in str(flow["data_schema"])
+    result = await hass.config_entries.flow.async_configure(
+        flow["flow_id"], {"host": "192.168.1.9", "username": "admin", "ssl": True}
+    )
+    await hass.async_block_till_done()
+    assert result["reason"] == "reconfigure_successful"
+    assert len(hass.config_entries.async_entries(DOMAIN)) == 1
+    assert entry.entry_id == entry_id
+    assert entry.unique_id == "021122334455"
+    assert entry.data["host"] == "192.168.1.9"
+    assert entry.data["password"] == "test"
+    assert entry.data["ssl"] is True
+    fetch.assert_awaited_once_with("192.168.1.9", "admin", "test", True)
+
+
+async def test_reconfigure_rejects_different_gateway(hass, gateway):
+    """Never replace an existing device with a different gateway."""
+    entry, _ = gateway
+    original = dict(entry.data)
+    flow = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": "reconfigure", "entry_id": entry.entry_id}
+    )
+    with patch(
+        "custom_components.telekom_home_box.config_flow.validate_gateway",
+        new=AsyncMock(return_value={"id": "different", "model": "F@ST 5670"}),
+    ):
+        result = await hass.config_entries.flow.async_configure(
+            flow["flow_id"],
+            {"host": "192.168.1.9", "username": "admin", "password": "new", "ssl": False},
+        )
+    assert result["reason"] == "unique_id_mismatch"
+    assert entry.data == original
+
+
+async def test_reconfigure_invalid_input_preserves_entry(hass, gateway):
+    """Show validation errors without changing the saved configuration."""
+    entry, _ = gateway
+    original = dict(entry.data)
+    flow = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": "reconfigure", "entry_id": entry.entry_id}
+    )
+    with patch(
+        "custom_components.telekom_home_box.config_flow.validate_gateway",
+        new=AsyncMock(side_effect=AuthenticationException()),
+    ) as validate:
+        result = await hass.config_entries.flow.async_configure(
+            flow["flow_id"],
+            {"host": "http://router", "username": "admin", "ssl": False},
+        )
+        assert result["errors"] == {"host": "invalid_host"}
+        validate.assert_not_awaited()
+        result = await hass.config_entries.flow.async_configure(
+            flow["flow_id"],
+            {"host": "192.168.1.9", "username": "admin", "password": "new", "ssl": False},
+        )
+        assert result["errors"] == {"base": "invalid_auth"}
+        validate.assert_awaited_once_with("192.168.1.9", "admin", "new", False)
+    assert entry.data == original
+
+
+async def test_reconfigure_replaces_password(hass, gateway):
+    """Save a new password after validation."""
+    entry, fetch = gateway
+    flow = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": "reconfigure", "entry_id": entry.entry_id}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        flow["flow_id"],
+        {"host": "192.168.1.1", "username": "admin", "password": "new", "ssl": False},
+    )
+    await hass.async_block_till_done()
+    assert result["reason"] == "reconfigure_successful"
+    assert entry.data["password"] == "new"
+    assert entry.state is config_entries.ConfigEntryState.LOADED
+
+
 async def test_adding_moved_gateway_updates_address(hass, gateway):
     """Follow a known gateway to its new address instead of only aborting."""
     entry, fetch = gateway
