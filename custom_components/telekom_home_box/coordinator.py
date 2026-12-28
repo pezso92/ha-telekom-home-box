@@ -12,7 +12,6 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from sagemcom_api.exceptions import (
     AuthenticationException,
     BaseSagemcomException,
-    LoginRetryErrorException,
     UnauthorizedException,
 )
 
@@ -45,8 +44,9 @@ class HomeBoxCoordinator(DataUpdateCoordinator[GatewayData]):
             return await fetch_readings(
                 data[CONF_HOST], data[CONF_USERNAME], data[CONF_PASSWORD], data[CONF_SSL]
             )
-        except (AuthenticationException, UnauthorizedException, LoginRetryErrorException) as exc:
-            raise ConfigEntryAuthFailed("Gateway rejected login or temporarily locked it") from exc
+        except (AuthenticationException, UnauthorizedException) as exc:
+            raise ConfigEntryAuthFailed("Gateway rejected login") from exc
+        # A login lock is temporary, so it must not stop polling like rejected credentials do.
         except (
             BaseSagemcomException,
             ClientError,

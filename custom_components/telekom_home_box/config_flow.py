@@ -130,8 +130,8 @@ class TelekomHomeBoxFlow(config_entries.ConfigFlow, domain=DOMAIN):
         return TelekomHomeBoxOptionsFlow()
 
 
-class TelekomHomeBoxOptionsFlow(config_entries.OptionsFlow):
-    """Configure the update interval."""
+class TelekomHomeBoxOptionsFlow(config_entries.OptionsFlowWithReload):
+    """Configure the update interval and reload the entry when it changes."""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None):
         """Set a safe polling interval in seconds."""

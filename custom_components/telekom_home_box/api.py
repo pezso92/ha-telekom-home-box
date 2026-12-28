@@ -108,6 +108,9 @@ async def fetch_readings(host: str, username: str, password: str, ssl: bool) -> 
             hosts = [device.active for device in devices]
         except UNAVAILABLE_PATH:
             _LOGGER.debug("Gateway does not expose the host list")
+        except TypeError:
+            # The client iterates the host list unchecked and fails when it is null.
+            _LOGGER.debug("Gateway returned an invalid host list")
         try:
             groups = await client.get_values_by_xpaths(
                 OPTIONAL_PATHS,

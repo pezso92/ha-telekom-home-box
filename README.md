@@ -38,7 +38,7 @@ Az integráció helyben kommunikál a routerrel, SHA-512 belépést és csak olv
 
 Az alapértelmezett lekérdezési időköz 180 másodperc. Az integráció beállításainál 60–3600 másodperc közé állítható. A jelszót a Home Assistant konfigurációs tárhelye tárolja. HTTP esetén a helyi kapcsolat titkosítatlan, ezért megbízható hálózaton használd. A kód nem küld adatot külső szolgáltatásnak, és nem módosít routerbeállításokat.
 
-A képen látható DOCSIS-csatornaértékek az optikai 5670-re nem alkalmazhatók. A kapcsolat állapotát a router jelenti, ez önmagában nem igazolja az internet elérhetőségét. A Home Assistantban létrehozhatsz saját irányítópultot az érzékelőkből. Egy egyszerű példa a `docs/dashboard.yaml` fájlban található.
+A kapcsolat állapotát a router jelenti, ez önmagában nem igazolja az internet elérhetőségét. A Home Assistantban létrehozhatsz saját irányítópultot az érzékelőkből. Egy egyszerű példa a `docs/dashboard.yaml` fájlban található.
 
 ## Tesztelési állapot
 
