@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestServer
-from sagemcom_api.exceptions import UnknownException, UnknownPathException
+from sagemcom_api.exceptions import AuthenticationException, UnknownException, UnknownPathException
 from sagemcom_api.models import DeviceInfo
 
 from custom_components.telekom_home_box import api
@@ -233,6 +233,37 @@ async def test_interrupted_read_releases_session(monkeypatch, cancelled, logout_
         assert isinstance(task.exception(), TimeoutError)
     client.logout.assert_awaited_once()
     assert logged_out is not logout_stalls
+    client.__aexit__.assert_awaited_once()
+
+
+async def test_late_read_leaves_time_for_logout(monkeypatch):
+    """Finish logout even when the read ends just before the poll deadline."""
+    monkeypatch.setattr(api, "TIMEOUT", 0.2)
+    client = AsyncMock()
+    client.__aenter__.return_value = client
+    logged_out = False
+
+    async def logout():
+        nonlocal logged_out
+        await asyncio.sleep(0.2)
+        logged_out = True
+
+    client.logout.side_effect = logout
+    with patch.object(api, "SagemcomClient", return_value=client):
+        async with api.gateway_session("router", "admin", "password", False):
+            await asyncio.sleep(0.1)
+    assert logged_out
+
+
+async def test_failed_login_does_not_log_out():
+    """There is no session to release when login fails."""
+    client = AsyncMock()
+    client.__aenter__.return_value = client
+    client.login.side_effect = AuthenticationException()
+    with patch.object(api, "SagemcomClient", return_value=client):
+        with pytest.raises(AuthenticationException):
+            await api.fetch_readings("router", "admin", "password", False)
+    client.logout.assert_not_awaited()
     client.__aexit__.assert_awaited_once()
 
 
