@@ -22,15 +22,22 @@ A megjelenő érzékelők a router firmware-étől és a hozzáférési jogoktó
 
 A router által nem közölt adatokhoz nem készül érzékelő. Egyes diagnosztikai érzékelők alapból le vannak tiltva. Ezeket a Home Assistant entitáslistájában kapcsolhatod be.
 
-## Telepítés HACS-szal
+<!-- ha-marketplace:exclude-start -->
+## Telepítés a Marketplace-ből
 
-1. Nyisd meg a **HACS** felületét, majd a jobb felső menüben az **Egyéni tárolók** (Custom repositories) részt.
-2. Add hozzá a [GitHub-tárolót](https://github.com/pezso92/ha-telekom-home-box), és kategóriának válaszd az **Integration** lehetőséget.
-3. Keresd meg a **Telekom Home Box Monitor** integrációt, töltsd le, majd indítsd újra a Home Assistantot.
-4. A **Beállítások → Eszközök és szolgáltatások → Integráció hozzáadása** menüben keresd meg a **Telekom Home Box Monitor** nevet.
-5. Add meg a router helyi IP-címét és a router webes felületéhez tartozó belépési adatokat. Az alapértelmezett cím `192.168.1.1`, a felhasználónév `admin`. Ha nálad eltérnek, írd át őket.
+Home Assistant 2026.11-től a **Marketplace** kezeli a közösségi integrációkat. A korábbi HACS-telepítések és egyéni tárolók automatikusan átkerülnek.
 
-A HTTPS kapcsolót csak akkor használd, ha a router HTTPS-en érhető el, és a tanúsítványa ellenőrizhető. A tároló jelenleg nincs a HACS alapértelmezett katalógusában, ezért kell egyszer egyéni tárolóként hozzáadni.
+1. Nyisd meg a **Beállítások → Marketplace** oldalt.
+2. Ha a katalógusban megtalálod a **Telekom Home Box Monitor** nevet, nyisd meg. Amíg a tároló nincs a katalógusban, a jobb felső **Hozzáadás hivatkozásból** (Add from link) menüben add meg a [GitHub-tárolót](https://github.com/pezso92/ha-telekom-home-box), majd válaszd a **Hozzáadás** lehetőséget. Ha típust kér, válaszd az **Integration** típust.
+3. Nyisd meg a tároló oldalát, majd válaszd a **Telepítés** lehetőséget. Ha a HA újraindítást kér, indítsd újra a Home Assistantot a javítási értesítésből.
+4. A telepítés után általában megnyílik a beállítás. Ha bezártad, menj a **Beállítások → Eszközök és szolgáltatások → Integráció hozzáadása** menübe, és keress rá a **Telekom Home Box Monitor** névre.
+5. Add meg a router helyi címét és a webes felület belépési adatait. Az alapértékek `192.168.1.1` és `admin`. Ha nálad eltérnek, írd át őket.
+
+A 2026.11 előtti HA-verziókon a HACS **Egyéni tárolók** (Custom repositories) menüjében add hozzá ugyanezt a GitHub-tárolót **Integration** kategóriával. Töltsd le az integrációt, indítsd újra a HA-t, majd add hozzá a 4–5. lépés szerint.
+
+<!-- ha-marketplace:exclude-end -->
+
+A HTTPS kapcsolót csak akkor használd, ha a router HTTPS-en érhető el, és a tanúsítványa ellenőrizhető.
 
 ## Kézi telepítés
 
@@ -44,7 +51,7 @@ Saját irányítópulthoz használhatod a [minta Markdown-kártyát](docs/dashbo
 
 ## Ha nem sikerül a csatlakozás
 
-- Ellenőrizd a router helyi címét és a belépési adatokat. A Home Assistantnak el kell érnie a routert.
+- Ha telepítés után nem találod az integrációt, ellenőrizd a Marketplace **Telepítve** listáját, majd az **Integráció hozzáadása** keresőjét. Ha továbbra sincs ott, nézd meg a **Beállítások → Rendszer → Naplók** alatt a `telekom_home_box` hibákat, és ellenőrizd a Home Assistant verzióját.\n- Ellenőrizd a router helyi címét és a belépési adatokat. A Home Assistantnak el kell érnie a routert.
 - Az 5670 egyszerre csak egy bejelentkezést enged. Amíg a router webes felületén be vagy jelentkezve, az érzékelők elérhetetlenek lehetnek. Ha végeztél, jelentkezz ki. Kijelentkezés nélkül a router kb. 5 perc után zárja le a munkamenetet.
 - Ha a webes felület foglaltságot jelez, várj néhány másodpercet, vagy tiltsd le átmenetileg az integrációt.
 - Sikertelen belépés vagy ideiglenes zárolás után ne próbálkozz gyorsan egymás után.
