@@ -1,35 +1,64 @@
 # Telekom Home Box Monitor
 
-[Magyar dokumentáció](README.md)
+<img src="custom_components/telekom_home_box/brand/icon.png" width="96" alt="Telekom Home Box Monitor icon">
 
-An unofficial, local, read-only Home Assistant custom integration for the Magyar Telekom Sagemcom F@ST 5670 and 5670 V2 optical gateway.
+[Magyar útmutató](README.md) · [Latest release](https://github.com/pezso92/ha-telekom-home-box/releases/latest)
 
-## Features
+Monitor the Magyar Telekom Sagemcom F@ST 5670 and 5670 V2 optical gateway in Home Assistant. The integration reads data over your local network and does not change gateway settings.
 
-Depending on the firmware and permissions, the integration exposes uptime, reboot count, connected-device count, optical link state, optical signal and transmit power, temperature, voltage, Ethernet link states and counters, and Wi-Fi radio state and channels. Missing fields are omitted. Some diagnostic entities are disabled by default.
+This is an unofficial community project. Full end-to-end testing on real devices is still needed.
 
-When valid optical thresholds are reported, signal quality is classified as critical at or beyond either threshold, warning within 1 dB of a threshold, and normal otherwise. This is an informational classification. Link state does not establish internet reachability.
+## What you can see
 
-## Installation
+Available sensors depend on the gateway firmware and account permissions.
 
-In HACS, open Custom repositories, add https://github.com/pezso92/ha-telekom-home-box with category Integration, download the integration and restart Home Assistant. Under Settings → Devices & services → Add integration, select Telekom Home Box Monitor and enter the local host, username and password. Enable HTTPS only if the gateway supports it with a verifiable certificate.
+- Uptime, restart count and connected-device count
+- Optical link state, received signal, transmit power, temperature and voltage
+- Ethernet port state, traffic and error counters
+- Wi-Fi radio state and channels
+- Optical signal quality when the gateway reports valid thresholds
 
-For manual installation, copy `custom_components/telekom_home_box` into the Home Assistant configuration directory's `custom_components` folder, restart Home Assistant and add the integration.
+No sensor is created for missing data. Some diagnostic sensors are disabled by default and can be enabled in the Home Assistant entity list.
 
-The repository has not been submitted to the default HACS catalog.
+## Install with HACS
 
-## Operation
+1. Open **HACS**, then open **Custom repositories** from the top-right menu.
+2. Add the [GitHub repository](https://github.com/pezso92/ha-telekom-home-box) and select **Integration** as the category.
+3. Find **Telekom Home Box Monitor**, download it and restart Home Assistant.
+4. Go to **Settings → Devices & services → Add integration** and search for **Telekom Home Box Monitor**.
+5. Enter the gateway's local IP address and the credentials used for its web interface. The defaults are `192.168.1.1` and `admin`. Change them if your setup differs.
 
-The integration uses SHA-512 authentication and read-only requests to the local gateway. It attempts to log out after each poll. Some firmware limits concurrent sessions, so close the gateway web interface and wait if a session limit is reached. Avoid repeated login attempts after a failed login.
+Enable HTTPS only if the gateway supports it with a verifiable certificate. The repository is not in the default HACS catalog, so you need to add it as a custom repository once.
 
-The default interval is 180 seconds and can be changed to 60–3600 seconds in the integration options. Home Assistant stores the credentials in its configuration storage. HTTP is unencrypted, so use a trusted network. No router settings are changed and the integration does not send data to external services.
+## Manual installation
 
-The integration has been tested with simulated XMO responses. Real-device end-to-end testing on the 5670 and 5670 V2 remains necessary. The upstream Python client lists the Magyar Telekom 5670 with SHA-512 authentication. Optical measurements are firmware dependent.
+Copy `custom_components/telekom_home_box` into the `custom_components` folder of your Home Assistant configuration directory. Restart Home Assistant and follow steps 4–5 above to add the integration.
 
-For issue reports, include the model, firmware version and an error description. Never post passwords, serial numbers, MAC or IP addresses, or complete router responses.
+## Signal quality and dashboards
 
-## Development
+Signal quality uses the thresholds reported by the gateway. A value at or beyond either threshold is critical, a value within 1 dB of a threshold is a warning, and other values are normal. This is an informational classification. No quality sensor is created without valid thresholds.
+
+You can use the [example Markdown card](docs/dashboard.yaml) in your dashboard. Replace the example entity ID with your own sensor's ID. The gateway reports link state, which alone does not establish internet reachability.
+
+## Troubleshooting
+
+- Check the local gateway address and login details. Home Assistant must be able to reach the gateway.
+- If the session limit is reached, close the gateway's web interface and wait before trying again.
+- After a failed login or temporary lock, avoid repeated quick attempts.
+- If the problem persists, [open an issue](https://github.com/pezso92/ha-telekom-home-box/issues) with the model, firmware version and error message. Do not share passwords, serial numbers, MAC or IP addresses, or complete gateway responses.
+
+## Privacy and operation
+
+The integration uses SHA-512 authentication and read-only requests, and attempts to log out after each poll. Home Assistant stores the credentials in its configuration storage. HTTP is unencrypted on the local network, so use a trusted network. The integration does not send data to external services.
+
+The default update interval is 180 seconds. You can set it to 60–3600 seconds in the integration options.
+
+The integration includes its own icon. Local brand images are supported by Home Assistant 2026.3 and newer. See the [Home Assistant guide](https://contributors.home-assistant.io/blog/2026/02/24/brands-proxy-api/) for details.
+
+## Testing and development
+
+The client has been tested with simulated XMO responses. The underlying Python client lists the Magyar Telekom 5670 with SHA-512 authentication. Real-device testing on the 5670 and 5670 V2 is still needed, especially for optical measurements.
 
 Use Python 3.13, `homeassistant==2025.12.5`, `sagemcom_api==1.7.0`, `pytest`, `pytest-asyncio` and `ruff`. Run `python -m pytest -q` and `ruff check custom_components tests`.
 
-The integration uses [python-sagemcom-api](https://github.com/iMicknl/python-sagemcom-api). Optical field interpretation was informed by the public [sagemcom_fast_exporter](https://github.com/hairyhenderson/sagemcom_fast_exporter) source. Licensed under MIT.
+The integration uses [python-sagemcom-api](https://github.com/iMicknl/python-sagemcom-api). Optical field interpretation was informed by [sagemcom_fast_exporter](https://github.com/hairyhenderson/sagemcom_fast_exporter). Licensed under the [MIT License](LICENSE).
