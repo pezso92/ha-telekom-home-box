@@ -1,0 +1,10 @@
+# Example Markdown card. Replace the entity ID with the one in your installation.
+type: markdown
+title: Telekom optikai kapcsolat
+content: >-
+  {% set quality = states('sensor.optical0_jelminoseg') %}
+  {% if quality == 'normal' %}🟢 Normál
+  {% elif quality == 'warning' %}🟡 Figyelmeztetés
+  {% elif quality == 'critical' %}🔴 Kritikus
+  {% else %}⚪ Nincs elérhető mérés
+  {% endif %}

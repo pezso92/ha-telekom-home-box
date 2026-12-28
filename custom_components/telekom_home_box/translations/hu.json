@@ -1,0 +1,107 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Telekom Home Box",
+        "description": "Add meg a helyi átjáró címét és a rendszergazdai belépési adatokat. A belépés SHA-512 módszerrel történik.",
+        "data": {
+          "host": "Gépnév vagy IP-cím, opcionálisan porttal",
+          "username": "Felhasználónév",
+          "password": "Jelszó",
+          "ssl": "HTTPS használata"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Újrahitelesítés",
+        "description": "Add meg az átjáró belépési adatait.",
+        "data": {
+          "username": "Felhasználónév",
+          "password": "Jelszó"
+        }
+      }
+    },
+    "error": {
+      "invalid_host": "Adj meg gépnevet vagy IP-címet, szükség esetén porttal.",
+      "invalid_auth": "Az átjáró elutasította a belépési adatokat.",
+      "cannot_connect": "Az átjáró nem érhető el.",
+      "login_timeout": "A belépés időtúllépéssel leállt. Ellenőrizd a címet és a belépési adatokat, majd várj az újrapróbálással.",
+      "login_locked": "A belépés átmenetileg zárolva van. Várj az újrapróbálással.",
+      "session_busy": "Az átjáró elérte a munkamenetek számának korlátját. Zárd be a webes felületét, és várj.",
+      "unsupported": "Az átjáró nem támogatott választ adott.",
+      "wrong_device": "A cím most egy másik átjáróra mutat."
+    },
+    "abort": {
+      "already_configured": "Ez az átjáró már be van állítva.",
+      "reauth_successful": "Az újrahitelesítés sikerült."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Lekérdezési beállítások",
+        "data": {
+          "scan_interval": "Frissítési időköz (másodperc)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "uptime": {
+        "name": "Üzemidő"
+      },
+      "reboots": {
+        "name": "Újraindítások száma"
+      },
+      "connected_devices": {
+        "name": "Csatlakozott eszközök"
+      },
+      "received": {
+        "name": "{interface} fogadott adatmennyiség"
+      },
+      "sent": {
+        "name": "{interface} küldött adatmennyiség"
+      },
+      "received_errors": {
+        "name": "{interface} vételi hibák"
+      },
+      "sent_errors": {
+        "name": "{interface} küldési hibák"
+      },
+      "optical_signal": {
+        "name": "{interface} fogadott optikai jelszint"
+      },
+      "optical_transmit": {
+        "name": "{interface} optikai adóteljesítmény"
+      },
+      "optical_temperature": {
+        "name": "{interface} hőmérséklet"
+      },
+      "optical_voltage": {
+        "name": "{interface} feszültség"
+      },
+      "optical_quality": {
+        "name": "{interface} jelminőség",
+        "state": {
+          "normal": "Normál",
+          "warning": "Figyelmeztetés",
+          "critical": "Kritikus"
+        }
+      },
+      "wifi_channel": {
+        "name": "{interface} csatorna"
+      }
+    },
+    "binary_sensor": {
+      "optical_link": {
+        "name": "{interface} optikai kapcsolat"
+      },
+      "ethernet_link": {
+        "name": "{interface} Ethernet-kapcsolat"
+      },
+      "radios_link": {
+        "name": "{interface} Wi-Fi rádiókapcsolat"
+      }
+    }
+  }
+}

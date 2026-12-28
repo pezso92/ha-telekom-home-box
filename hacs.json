@@ -1,0 +1,5 @@
+{
+  "name": "Telekom Home Box Monitor",
+  "homeassistant": "2025.12.0",
+  "render_readme": true
+}

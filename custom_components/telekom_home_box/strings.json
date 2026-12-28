@@ -1,0 +1,107 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Telekom Home Box",
+        "description": "Enter the local gateway address and admin credentials. SHA-512 is used for login.",
+        "data": {
+          "host": "Host or host:port",
+          "username": "Username",
+          "password": "Password",
+          "ssl": "Use HTTPS"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Reauthenticate",
+        "description": "Enter the credentials for this gateway.",
+        "data": {
+          "username": "Username",
+          "password": "Password"
+        }
+      }
+    },
+    "error": {
+      "invalid_host": "Enter a hostname or IP address, optionally with a port.",
+      "invalid_auth": "The gateway rejected the credentials.",
+      "cannot_connect": "Unable to connect to the gateway.",
+      "login_timeout": "Login timed out. Check the address and credentials, then wait before retrying.",
+      "login_locked": "Login is temporarily locked. Wait before retrying.",
+      "session_busy": "The gateway has reached its session limit. Close its web interface and wait.",
+      "unsupported": "The gateway did not return a supported response.",
+      "wrong_device": "The address now points to a different gateway."
+    },
+    "abort": {
+      "already_configured": "This gateway is already configured.",
+      "reauth_successful": "Reauthentication succeeded."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Polling settings",
+        "data": {
+          "scan_interval": "Update interval (seconds)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "uptime": {
+        "name": "Uptime"
+      },
+      "reboots": {
+        "name": "Restart count"
+      },
+      "connected_devices": {
+        "name": "Connected devices"
+      },
+      "received": {
+        "name": "{interface} received data"
+      },
+      "sent": {
+        "name": "{interface} sent data"
+      },
+      "received_errors": {
+        "name": "{interface} receive errors"
+      },
+      "sent_errors": {
+        "name": "{interface} transmit errors"
+      },
+      "optical_signal": {
+        "name": "{interface} received optical signal"
+      },
+      "optical_transmit": {
+        "name": "{interface} optical transmit power"
+      },
+      "optical_temperature": {
+        "name": "{interface} temperature"
+      },
+      "optical_voltage": {
+        "name": "{interface} voltage"
+      },
+      "optical_quality": {
+        "name": "{interface} signal quality",
+        "state": {
+          "normal": "Normal",
+          "warning": "Warning",
+          "critical": "Critical"
+        }
+      },
+      "wifi_channel": {
+        "name": "{interface} channel"
+      }
+    },
+    "binary_sensor": {
+      "optical_link": {
+        "name": "{interface} optical link"
+      },
+      "ethernet_link": {
+        "name": "{interface} Ethernet link"
+      },
+      "radios_link": {
+        "name": "{interface} Wi-Fi radio link"
+      }
+    }
+  }
+}
