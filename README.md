@@ -43,6 +43,10 @@ A HTTPS kapcsolót csak akkor használd, ha a router HTTPS-en érhető el, és a
 
 Másold a `custom_components/telekom_home_box` mappát a Home Assistant konfigurációs könyvtárának `custom_components` mappájába. Indítsd újra a Home Assistantot, majd add hozzá az integrációt a fenti 4–5. lépés szerint.
 
+## Kapcsolati adatok módosítása
+
+Az **Eszközök és szolgáltatások** oldalon a Telekom Home Box Monitor menüjében válaszd az **Újrakonfigurálás** lehetőséget. Itt módosíthatod a címet, a felhasználónevet, a jelszót és a HTTPS-beállítást. Üres jelszómező esetén a jelenlegi jelszó marad. Az integráció ellenőrzi, hogy ugyanahhoz a routerhez csatlakozik.
+
 ## Jelminőség és irányítópult
 
 A jelminőség a router által jelentett küszöbértékeket használja. A küszöbön vagy azon kívül lévő érték kritikus, a küszöbtől legfeljebb 1 dB-re lévő érték figyelmeztetés, a többi normál. Ez tájékoztató besorolás. Érvényes küszöbértékek nélkül nem készül jelminőség-érzékelő.

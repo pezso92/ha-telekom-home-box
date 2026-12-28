@@ -18,6 +18,16 @@
           "username": "Router felhasználóneve",
           "password": "Router jelszava"
         }
+      },
+      "reconfigure": {
+        "title": "Router újrakonfigurálása",
+        "description": "Módosítsd a router kapcsolati adatait. A jelenlegi jelszó megtartásához hagyd üresen a jelszómezőt.",
+        "data": {
+          "host": "Router IP-címe vagy gépneve (szükség esetén porttal)",
+          "username": "Router felhasználóneve",
+          "password": "Új routerjelszó (opcionális)",
+          "ssl": "HTTPS használata (ellenőrizhető tanúsítvánnyal)"
+        }
       }
     },
     "error": {
@@ -32,7 +42,8 @@
     },
     "abort": {
       "already_configured": "Ez az átjáró már be van állítva.",
-      "reauth_successful": "Az újrahitelesítés sikerült."
+      "reauth_successful": "Az újrahitelesítés sikerült.",
+      "unique_id_mismatch": "A cím egy másik átjáróra mutat. Add hozzá új integrációként."
     }
   },
   "options": {
