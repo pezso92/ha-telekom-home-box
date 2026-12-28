@@ -38,3 +38,18 @@ class HomeBoxSensor(HomeBoxEntity, SensorEntity):
     def native_value(self):
         """Return the current sensor value."""
         return self.reading.value if self.reading is not None else None
+
+    _unrecorded_attributes = frozenset({"devices"})
+
+    @property
+    def extra_state_attributes(self):
+        """Expose names only on the opt-in device-details sensor."""
+        if self._key != "connected_devices_details" or not self.available:
+            return None
+        hosts = self.coordinator.data.hosts
+        if hosts is None:
+            return None
+        return {
+            "devices": [{"name": host.name, "connection": host.connection} for host in hosts[:256]],
+            "devices_truncated": len(hosts) > 256,
+        }

@@ -1,8 +1,15 @@
 """Normalize optional Sagemcom readings without assuming missing values are zero."""
 
+import ipaddress
 import re
 from dataclasses import dataclass
+from dataclasses import field as dataclass_field
 from typing import Any
+
+_MAC_IN_TEXT = re.compile(
+    r"(?<![0-9a-f])(?:(?:[0-9a-f]{2}[:_-]){5}[0-9a-f]{2}|[0-9a-f]{12})(?![0-9a-f])",
+    re.IGNORECASE,
+)
 
 
 @dataclass(frozen=True)
@@ -23,6 +30,52 @@ class Reading:
 
 
 @dataclass(frozen=True)
+class ConnectedHost:
+    """Display information for an active host, without network addresses."""
+
+    name: str | None
+    connection: str | None
+
+
+def connected_hosts(devices: Any) -> tuple[ConnectedHost, ...] | None:
+    """Keep only active hosts with known activity and safe display fields."""
+    if not isinstance(devices, list) or not all(
+        isinstance(getattr(d, "active", None), bool) for d in devices
+    ):
+        return None
+
+    def display_text(value: Any, limit: int) -> str | None:
+        if not isinstance(value, str):
+            return None
+        value = "".join(c for c in value if c.isprintable()).strip()
+        if not value:
+            return None
+        try:
+            ipaddress.ip_address(value)
+            return None
+        except ValueError:
+            pass
+        if _MAC_IN_TEXT.fullmatch(value):
+            return None
+        return _MAC_IN_TEXT.sub("…", value)[:limit]
+
+    hosts = []
+    for device in devices:
+        if not device.active:
+            continue
+        name = next(
+            (
+                text
+                for attr in ("user_friendly_name", "user_host_name", "host_name", "alias")
+                if (text := display_text(getattr(device, attr, None), 80))
+            ),
+            None,
+        )
+        hosts.append(ConnectedHost(name, display_text(getattr(device, "interface_type", None), 32)))
+    return tuple(sorted(hosts, key=lambda h: ((h.name or "").casefold(), h.connection or "")))
+
+
+@dataclass(frozen=True)
 class GatewayData:
     """Current gateway metadata and readings."""
 
@@ -31,6 +84,7 @@ class GatewayData:
     manufacturer: str
     firmware: str | None
     logout_confirmed: bool = True
+    hosts: tuple[ConnectedHost, ...] | None = dataclass_field(default=None, repr=False)
 
 
 def number(value: Any) -> float | None:
