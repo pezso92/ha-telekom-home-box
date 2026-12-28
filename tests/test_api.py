@@ -198,20 +198,41 @@ async def test_backoff_logs_are_private_to_gateway(caplog):
     assert "Logging restored" in caplog.text
 
 
-async def test_read_timeout_does_not_wait_for_logout(monkeypatch):
-    """A cancelled read must close the client without starting another request."""
-    monkeypatch.setattr(api, "TIMEOUT", 0.05)
+@pytest.mark.parametrize("logout_stalls", [False, True])
+@pytest.mark.parametrize("cancelled", [False, True])
+async def test_interrupted_read_releases_session(monkeypatch, cancelled, logout_stalls):
+    """Log out within a deadline when a read times out or is cancelled."""
+    monkeypatch.setattr(api, "TIMEOUT", 60 if cancelled else 0.05)
+    monkeypatch.setattr(api, "LOGOUT_TIMEOUT", 0.05)
     client = AsyncMock()
     client.__aenter__.return_value = client
+    reading = asyncio.Event()
+    logged_out = False
 
     async def slow_read():
+        reading.set()
         await asyncio.sleep(10)
 
+    async def logout():
+        nonlocal logged_out
+        await asyncio.sleep(10 if logout_stalls else 0)
+        logged_out = True
+
     client.get_device_info.side_effect = slow_read
+    client.logout.side_effect = logout
     with patch.object(api, "SagemcomClient", return_value=client):
-        with pytest.raises(TimeoutError):
-            await asyncio.wait_for(api.fetch_readings("router", "admin", "password", False), 1)
-    client.logout.assert_not_awaited()
+        task = asyncio.create_task(api.fetch_readings("router", "admin", "password", False))
+        await reading.wait()
+        if cancelled:
+            task.cancel()
+        done, _ = await asyncio.wait({task}, timeout=1)
+    assert done
+    if cancelled:
+        assert task.cancelled()
+    else:
+        assert isinstance(task.exception(), TimeoutError)
+    client.logout.assert_awaited_once()
+    assert logged_out is not logout_stalls
     client.__aexit__.assert_awaited_once()
 
 
