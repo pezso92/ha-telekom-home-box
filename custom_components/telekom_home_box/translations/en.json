@@ -90,6 +90,29 @@
       },
       "wifi_channel": {
         "name": "{interface} channel"
+      },
+      "internet_connection": {
+        "name": "WAN connection",
+        "state": {
+          "primary": "Primary",
+          "backup": "Mobile backup",
+          "offline": "Interfaces down"
+        }
+      },
+      "internet_received": {
+        "name": "Internet received data"
+      },
+      "internet_sent": {
+        "name": "Internet sent data"
+      },
+      "internet_received_today": {
+        "name": "Internet received today"
+      },
+      "internet_sent_today": {
+        "name": "Internet sent today"
+      },
+      "optical_bias": {
+        "name": "{interface} laser bias current"
       }
     },
     "binary_sensor": {

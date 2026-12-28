@@ -31,8 +31,8 @@ class HomeBoxSensor(HomeBoxEntity, SensorEntity):
         self._attr_state_class = reading.state_class
         if reading.diagnostic:
             self._attr_entity_category = EntityCategory.DIAGNOSTIC
-        if reading.device_class == "enum":
-            self._attr_options = ["normal", "warning", "critical"]
+        if reading.options is not None:
+            self._attr_options = list(reading.options)
 
     @property
     def native_value(self):

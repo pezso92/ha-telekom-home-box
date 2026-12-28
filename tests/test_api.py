@@ -50,6 +50,15 @@ async def test_real_client_read_only_session(hosts, connected):
             }
         },
         "Device/Hosts/Hosts": hosts,
+        "Device/IP/Interfaces": [
+            {
+                "Alias": "IP_DATA",
+                "Status": "UP",
+                "IPv4Addresses": [{"IPAddress": "192.0.2.10"}],
+                "Stats": {"BytesReceived": "9000", "CurrentDay": {"BytesReceived": "50"}},
+            },
+            {"Alias": "IP_BACKUP", "Status": "LOWERLAYERDOWN"},
+        ],
         "Device/Optical/Interfaces": [
             {
                 "Alias": "OPTICAL0",
@@ -108,6 +117,10 @@ async def test_real_client_read_only_session(hosts, connected):
     else:
         assert data.readings["connected_devices"].value == connected
     assert data.readings["optical_optical0_signal"].value == -21
+    assert data.readings["internet_connection"].value == "primary"
+    assert data.readings["internet_received"].value == 9000
+    assert data.readings["internet_received_today"].value == 50
+    assert "192.0.2.10" not in repr(data)
     assert data.readings["radios_radio2g4_channel"].value == 6
     assert methods[0] == "logIn"
     assert methods[-1] == "logOut"

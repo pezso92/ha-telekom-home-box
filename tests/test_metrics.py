@@ -7,6 +7,7 @@ import pytest
 from custom_components.telekom_home_box.metrics import (
     build_readings,
     counter,
+    internet_connection,
     link_state,
     number,
     optical_quality,
@@ -95,3 +96,87 @@ def test_missing_fields_and_duplicate_aliases():
     )
     assert set(readings) == {"optical_optical0_link"}
     assert readings["optical_optical0_link"].value is None
+
+
+@pytest.mark.parametrize(
+    ("primary", "backup", "expected"),
+    [
+        (True, False, "primary"),
+        (True, True, "primary"),
+        (True, None, "primary"),
+        (False, True, "backup"),
+        (False, False, "offline"),
+        (False, None, None),
+        (None, True, None),
+        (None, False, None),
+        (None, None, None),
+    ],
+)
+def test_internet_connection(primary, backup, expected):
+    """Never guess when a state is unknown."""
+    assert internet_connection(primary, backup) == expected
+
+
+@pytest.mark.parametrize(
+    "backup", [[], [{"alias": "IP_BACKUP"}], [{"alias": "IP_BACKUP", "status": "UNKNOWN"}]]
+)
+def test_missing_backup_state_is_not_offline(backup):
+    """A missing backup interface may be unsupported or an incomplete response."""
+    internet = [{"alias": "IP_DATA", "status": "DOWN"}, *backup]
+    readings = build_readings(None, None, None, {"internet": internet})
+    assert readings["internet_connection"].value is None
+
+
+def test_internet_readings_use_only_the_wan_interface():
+    """Read totals and daily traffic from IP_DATA and ignore addresses."""
+    readings = build_readings(
+        None,
+        None,
+        None,
+        {
+            "internet": [
+                {"alias": "IP_BR_LAN", "status": "UP", "stats": {"bytes_received": "1"}},
+                {
+                    "alias": "IP_DATA",
+                    "status": "LOWERLAYERDOWN",
+                    "i_pv4_addresses": [{"ip_address": "192.0.2.10"}],
+                    "stats": {
+                        "bytes_received": "11845780220",
+                        "current_day": {"bytes_received": "0", "bytes_sent": "7"},
+                    },
+                },
+                {"alias": "IP_BACKUP", "status": "UP"},
+            ],
+        },
+    )
+    assert {key: reading.value for key, reading in readings.items()} == {
+        "internet_connection": "backup",
+        "internet_received": 11845780220,
+        "internet_received_today": 0,
+        "internet_sent_today": 7,
+    }
+
+
+@pytest.mark.parametrize(
+    "value",
+    [None, {}, [None], [{"status": "UP"}], [{"alias": "IP_BR_LAN", "status": "UP"}]],
+)
+def test_missing_wan_interface_creates_no_readings(value):
+    assert build_readings(None, None, None, {"internet": value}) == {}
+
+
+def test_malformed_wan_statistics():
+    """Keep the connection state when the statistics are unusable."""
+    for stats in (None, [], {"bytes_received": "", "current_day": []}):
+        internet = [{"alias": "IP_DATA", "status": "UP", "stats": stats}]
+        assert set(build_readings(None, None, None, {"internet": internet})) == {
+            "internet_connection"
+        }
+
+
+def test_laser_bias_current():
+    readings = build_readings(
+        None, None, None, {"optical": [{"alias": "OPTICAL0", "bias_current": 14350}]}
+    )
+    reading = readings["optical_optical0_bias"]
+    assert (reading.value, reading.unit, reading.enabled) == (14.35, "mA", False)

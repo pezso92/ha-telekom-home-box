@@ -90,6 +90,29 @@
       },
       "wifi_channel": {
         "name": "{interface} csatorna"
+      },
+      "internet_connection": {
+        "name": "WAN-kapcsolat",
+        "state": {
+          "primary": "Elsődleges",
+          "backup": "Mobil tartalék",
+          "offline": "Interfészek leállva"
+        }
+      },
+      "internet_received": {
+        "name": "Internet fogadott adatmennyiség"
+      },
+      "internet_sent": {
+        "name": "Internet küldött adatmennyiség"
+      },
+      "internet_received_today": {
+        "name": "Internet ma fogadott adat"
+      },
+      "internet_sent_today": {
+        "name": "Internet ma küldött adat"
+      },
+      "optical_bias": {
+        "name": "{interface} lézer előfeszítő áram"
       }
     },
     "binary_sensor": {

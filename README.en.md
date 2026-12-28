@@ -12,8 +12,10 @@ This is an unofficial community project. Full end-to-end testing on real devices
 
 Available sensors depend on the gateway firmware and account permissions.
 
+- Active WAN interface: primary, mobile backup or both down. The gateway reports this state, which does not establish internet reachability.
+- Internet traffic in total and for the current day
 - Uptime, restart count and connected-device count
-- Optical link state, received signal, transmit power, temperature and voltage
+- Optical link state, received signal, transmit power, temperature, voltage and laser current
 - Ethernet port state, traffic and error counters
 - Wi-Fi radio state and channels
 - Optical signal quality when the gateway reports valid thresholds
@@ -43,21 +45,22 @@ You can use the [example Markdown card](docs/dashboard.yaml) in your dashboard. 
 ## Troubleshooting
 
 - Check the local gateway address and login details. Home Assistant must be able to reach the gateway.
-- If the session limit is reached, close the gateway's web interface and wait before trying again.
+- The 5670 allows only one login at a time. While you are logged in to its web interface, the sensors can be unavailable. Log out when you are done. Without a logout, the gateway ends the session after about 5 minutes.
+- If the web interface reports that it is busy, wait a few seconds or temporarily disable the integration.
 - After a failed login or temporary lock, avoid repeated quick attempts.
 - If the problem persists, [open an issue](https://github.com/pezso92/ha-telekom-home-box/issues) with the model, firmware version and error message. Do not share passwords, serial numbers, MAC or IP addresses, or complete gateway responses.
 
 ## Privacy and operation
 
-The integration uses SHA-512 authentication and read-only requests, and attempts to log out after each poll. Home Assistant stores the credentials in its configuration storage. HTTP is unencrypted on the local network, so use a trusted network. The integration does not send data to external services.
+The integration uses SHA-512 authentication and read-only requests, and attempts to log out after each poll. Home Assistant stores the credentials in its configuration storage. HTTP is unencrypted on the local network, so use a trusted network. The integration does not send data to external services and does not store the gateway's public IP address.
 
-The default update interval is 180 seconds. You can set it to 60–3600 seconds in the integration options.
+The default update interval is 180 seconds. You can set it to 60–3600 seconds in the integration options. Every poll logs in once, so do not make it shorter than you need.
 
 The integration includes its own icon. Local brand images are supported by Home Assistant 2026.3 and newer. See the [Home Assistant guide](https://contributors.home-assistant.io/blog/2026/02/24/brands-proxy-api/) for details.
 
 ## Testing and development
 
-The client has been tested with simulated XMO responses. The underlying Python client lists the Magyar Telekom 5670 with SHA-512 authentication. Real-device testing on the 5670 and 5670 V2 is still needed, especially for optical measurements.
+The client has been tested with simulated XMO responses. The underlying Python client lists the Magyar Telekom 5670 with SHA-512 authentication. Optical field interpretation was also compared with [publicly shared sample data](https://github.com/hagyopatrik/ha-sagemcom-wan) from a real 5670 V2. Real-device testing on the 5670 and 5670 V2 is still needed, especially for the switch to mobile backup.
 
 Use Python 3.13, `homeassistant==2025.12.5`, `sagemcom_api==1.7.0`, `pytest`, `pytest-asyncio` and `ruff`. Run `python -m pytest -q` and `ruff check custom_components tests`.
 

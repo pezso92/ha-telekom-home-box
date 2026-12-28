@@ -19,6 +19,7 @@ class Reading:
     binary: bool = False
     enabled: bool = True
     diagnostic: bool = False
+    options: tuple[str, ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -78,6 +79,62 @@ def optical_quality(signal: float, lower: float, upper: float) -> str | None:
     return "normal"
 
 
+def internet_connection(primary: bool | None, backup: bool | None) -> str | None:
+    """Name the active WAN interface, or None when the reported states do not prove it."""
+    if primary is None:
+        return None
+    if primary:
+        return "primary"
+    if backup is None:
+        return None
+    return "backup" if backup else "offline"
+
+
+def _internet_readings(value: Any) -> list[Reading]:
+    """Read the WAN interfaces. Their public addresses are deliberately ignored."""
+    interfaces = {
+        item["alias"]: item for item in _interfaces(value) if isinstance(item.get("alias"), str)
+    }
+    if (primary := interfaces.get("IP_DATA")) is None:
+        return []
+    backup = interfaces.get("IP_BACKUP")
+    readings = []
+    if "status" in primary:
+        state = internet_connection(
+            link_state(primary["status"]),
+            link_state(backup.get("status")) if backup is not None else None,
+        )
+        readings.append(
+            Reading(
+                "internet_connection",
+                "internet_connection",
+                state,
+                device_class="enum",
+                options=("primary", "backup", "offline"),
+            )
+        )
+    stats = primary.get("stats")
+    if not isinstance(stats, dict):
+        return readings
+    for source, suffix in ((stats, ""), (stats.get("current_day"), "_today")):
+        if not isinstance(source, dict):
+            continue
+        for field, direction in (("bytes_received", "received"), ("bytes_sent", "sent")):
+            if (amount := counter(source.get(field))) is not None:
+                key = f"internet_{direction}{suffix}"
+                readings.append(
+                    Reading(
+                        key,
+                        key,
+                        amount,
+                        unit="B",
+                        device_class="data_size",
+                        state_class="total_increasing",
+                    )
+                )
+    return readings
+
+
 def _interfaces(value: Any) -> list[dict[str, Any]]:
     """Accept only lists of interface dictionaries."""
     if not isinstance(value, list):
@@ -120,6 +177,9 @@ def build_readings(
                 state_class="measurement",
             )
         )
+
+    for reading in _internet_readings(groups.get("internet")):
+        add(reading)
 
     for group in ("optical", "ethernet", "radios"):
         seen: set[str] = set()
@@ -199,6 +259,7 @@ def build_readings(
                 ),
                 ("temperature", "temperature", "optical_temperature", "°C", "temperature", 1000),
                 ("voltage", "voltage", "optical_voltage", "V", "voltage", 1000000),
+                ("bias_current", "bias", "optical_bias", "mA", "current", 1000),
             ):
                 if (value := number(item.get(field))) is not None:
                     add(
@@ -211,7 +272,7 @@ def build_readings(
                             device_class=device_class,
                             state_class="measurement",
                             enabled=suffix in {"signal", "temperature"},
-                            diagnostic=suffix == "voltage",
+                            diagnostic=suffix in {"voltage", "bias"},
                         )
                     )
             signal = number(item.get("optical_signal_level"))
@@ -227,6 +288,7 @@ def build_readings(
                             quality,
                             label=alias,
                             device_class="enum",
+                            options=("normal", "warning", "critical"),
                         )
                     )
     return readings
