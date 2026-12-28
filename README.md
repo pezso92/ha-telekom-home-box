@@ -12,8 +12,10 @@ Ez egy közösségi projekt, a Telekom és a Sagemcom nem hivatalos terméke. A 
 
 A megjelenő érzékelők a router firmware-étől és a hozzáférési jogoktól függenek.
 
+- Internetkapcsolat módja: elsődleges, mobil tartalék vagy nincs kapcsolat
+- Internetforgalom összesen és aznap
 - Üzemidő, újraindítások és csatlakozott eszközök száma
-- Optikai kapcsolat állapota, jelszint, adóteljesítmény, hőmérséklet és feszültség
+- Optikai kapcsolat állapota, jelszint, adóteljesítmény, hőmérséklet, feszültség és lézeráram
 - Ethernet-portok állapota, adat- és hibaszámlálói
 - Wi-Fi-rádiók állapota és csatornája
 - Optikai jelminőség, ha a router érvényes küszöbértékeket is közöl
@@ -43,21 +45,22 @@ Saját irányítópulthoz használhatod a [minta Markdown-kártyát](docs/dashbo
 ## Ha nem sikerül a csatlakozás
 
 - Ellenőrizd a router helyi címét és a belépési adatokat. A Home Assistantnak el kell érnie a routert.
-- Ha a munkamenetek száma elérte a korlátot, zárd be a router webes felületét, és várj az újrapróbálással.
+- Az 5670 egyszerre csak egy bejelentkezést enged. Amíg a router webes felületén be vagy jelentkezve, az érzékelők elérhetetlenek lehetnek. Ha végeztél, jelentkezz ki. Kijelentkezés nélkül a router kb. 5 perc után zárja le a munkamenetet.
+- Ha a webes felület foglaltságot jelez, várj néhány másodpercet, vagy tiltsd le átmenetileg az integrációt.
 - Sikertelen belépés vagy ideiglenes zárolás után ne próbálkozz gyorsan egymás után.
 - Ha továbbra sem működik, [nyiss hibajegyet](https://github.com/pezso92/ha-telekom-home-box/issues). Írd meg a modellt, a firmware verzióját és a hibaüzenetet. Jelszót, sorozatszámot, MAC- vagy IP-címet és teljes routerválaszt ne ossz meg.
 
 ## Adatvédelem és működés
 
-Az integráció SHA-512 belépést és csak olvasási kéréseket használ, majd minden lekérdezés után megpróbál kijelentkezni. A belépési adatokat a Home Assistant konfigurációs tárhelye tárolja. HTTP esetén a helyi kapcsolat titkosítatlan, ezért megbízható hálózaton használd. Az integráció nem küld adatot külső szolgáltatásnak.
+Az integráció SHA-512 belépést és csak olvasási kéréseket használ, majd minden lekérdezés után megpróbál kijelentkezni. A belépési adatokat a Home Assistant konfigurációs tárhelye tárolja. HTTP esetén a helyi kapcsolat titkosítatlan, ezért megbízható hálózaton használd. Az integráció nem küld adatot külső szolgáltatásnak, és a router nyilvános IP-címét nem tárolja.
 
-Az alapértelmezett frissítési idő 180 másodperc. Az integráció beállításaiban 60–3600 másodperc közé állíthatod.
+Az alapértelmezett frissítési idő 180 másodperc. Az integráció beállításaiban 60–3600 másodperc közé állíthatod. Minden lekérdezés egy bejelentkezéssel jár, ezért ne állítsd a szükségesnél rövidebbre.
 
 Az integráció saját ikont is tartalmaz. A helyi márkaképek megjelenítését a Home Assistant 2026.3-as és újabb verziói támogatják. A részleteket a [Home Assistant útmutatója](https://contributors.home-assistant.io/blog/2026/02/24/brands-proxy-api/) ismerteti.
 
 ## Tesztelés és fejlesztés
 
-A kliens működését szimulált XMO-válaszokkal teszteltük. Az alapul szolgáló Python-kliens a Magyar Telekom 5670-et SHA-512 móddal jelöli. A valódi 5670 és 5670 V2 eszközök teljes körű ellenőrzése még szükséges, különösen az optikai adatok esetén.
+A kliens működését szimulált XMO-válaszokkal teszteltük. Az alapul szolgáló Python-kliens a Magyar Telekom 5670-et SHA-512 móddal jelöli. Az optikai mezők értelmezését egy valódi 5670 V2-ről [nyilvánosan megosztott mintaadattal](https://github.com/hagyopatrik/ha-sagemcom-wan) is összevetettük. A valódi 5670 és 5670 V2 eszközök teljes körű ellenőrzése még szükséges, különösen a mobil tartalékra váltás esetén.
 
 A teszteléshez Python 3.13, `homeassistant==2025.12.5`, `sagemcom_api==1.7.0`, `pytest`, `pytest-asyncio` és `ruff` szükséges. Futtasd a `python -m pytest -q` és `ruff check custom_components tests` parancsokat.
 

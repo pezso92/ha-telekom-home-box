@@ -203,3 +203,33 @@ async def test_diagnostics_without_successful_setup(hass, gateway):
     del entry.runtime_data
     assert await async_get_config_entry_diagnostics(hass, entry) == {"last_update_success": False}
     entry.runtime_data = coordinator
+
+
+async def test_internet_entities(hass, gateway):
+    """Create valid Home Assistant states from the WAN readings."""
+    entry, fetch = gateway
+    interface = {
+        "alias": "IP_DATA",
+        "status": "UP",
+        "stats": {"bytes_received": "5000", "current_day": {"bytes_received": "1000"}},
+    }
+    for status, expected in (("UP", "primary"), ("DOWN", "offline")):
+        internet = [{**interface, "status": status}]
+        fetch.return_value = replace(
+            fetch.return_value, readings=build_readings(500, None, [True], {"internet": internet})
+        )
+        await entry.runtime_data.async_refresh()
+        await hass.async_block_till_done()
+        registry = entity_registry.async_get(hass)
+        entity_id = registry.async_get_entity_id(
+            "sensor", DOMAIN, f"{entry.unique_id}_internet_connection"
+        )
+        state = hass.states.get(entity_id)
+        assert state.state == expected
+        assert state.attributes["options"] == ["primary", "backup", "offline"]
+    today = registry.async_get_entity_id(
+        "sensor", DOMAIN, f"{entry.unique_id}_internet_received_today"
+    )
+    state = hass.states.get(today)
+    assert float(state.state) == 1000
+    assert state.attributes["state_class"] == "total_increasing"

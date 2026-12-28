@@ -26,6 +26,7 @@ TIMEOUT = 60
 LOGOUT_TIMEOUT = 5
 _QUIET_BACKOFF: ContextVar[bool] = ContextVar("telekom_quiet_backoff", default=False)
 OPTIONAL_PATHS = {
+    "internet": "Device/IP/Interfaces",
     "optical": "Device/Optical/Interfaces",
     "ethernet": "Device/Ethernet/Interfaces",
     "radios": "Device/WiFi/Radios",
