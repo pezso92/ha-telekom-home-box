@@ -1,11 +1,16 @@
 {
   "domain": "telekom_home_box",
   "name": "Telekom Home Box Monitor",
-  "codeowners": ["@pezso92"],
+  "codeowners": [
+    "@pezso92"
+  ],
   "config_flow": true,
   "documentation": "https://github.com/pezso92/ha-telekom-home-box",
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/pezso92/ha-telekom-home-box/issues",
-  "requirements": ["sagemcom_api==1.7.0"],
-  "version": "0.1.0"
+  "requirements": [
+    "sagemcom_api==1.7.0"
+  ],
+  "version": "0.1.0",
+  "integration_type": "device"
 }
