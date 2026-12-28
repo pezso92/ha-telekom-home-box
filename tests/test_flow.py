@@ -365,6 +365,69 @@ async def test_dashboard_templates_render(hass, gateway):
     render(card)
 
 
+async def test_dashboard_status_messages_and_localized_names(hass, gateway):
+    """Render representative states through the Home Assistant template engine."""
+    import yaml
+    from homeassistant.helpers.template import Template
+
+    card = yaml.safe_load(
+        (Path(__file__).resolve().parents[1] / "docs" / "dashboard.yaml").read_text()
+    )
+    cards = {}
+
+    def collect(item):
+        if "content" in item:
+            cards[item.get("title")] = item["content"]
+        for child in item.get("cards", []):
+            collect(child)
+
+    collect(card)
+    ids = [
+        "switch.pause", "sensor.details", "binary_sensor.optical_link",
+        "sensor.quality", "sensor.radio5g_channel", "sensor.radio2g4_channel",
+        "sensor.traffic",
+    ]
+
+    def render(title):
+        content = cards[title].replace("integration_entities('telekom_home_box')", "test_entities")
+        return Template(content, hass).async_render({"test_entities": ids}, parse_result=False)
+
+    hass.states.async_set("switch.pause", "on")
+    hass.states.async_set(
+        "sensor.details", "unavailable", {"friendly_name": "Connected device details"}
+    )
+    assert "szüneteltetve" in render("Telekom Home Box")
+    assert "szüneteltetve" in render("Csatlakozott eszközök")
+    hass.states.async_set("switch.pause", "off")
+    assert "jelenleg nem elérhető" in render("Csatlakozott eszközök")
+    ids.remove("sensor.details")
+    assert "engedélyezd" in render("Csatlakozott eszközök")
+    ids.append("sensor.details")
+    hass.states.async_set(
+        "sensor.details", "1",
+        {"devices": [{"name": "Árvíz <script>", "connection": "Wi-Fi"}]},
+    )
+    details = render("Csatlakozott eszközök")
+    assert "Árvíz script" in details and "<script>" not in details and "Wi-Fi" in details
+    hass.states.async_set(
+        "binary_sensor.optical_link", "on", {"friendly_name": "OPTICAL0 optical link"}
+    )
+    hass.states.async_set(
+        "sensor.quality", "warning",
+        {"device_class": "enum", "options": ["normal", "warning", "critical"]},
+    )
+    assert "🟢 Kapcsolódva" in render("Optika")
+    assert "🟡 Figyelmeztetés" in render("Optika")
+    hass.states.async_set("sensor.radio5g_channel", "52", {"friendly_name": "RADIO5G channel"})
+    hass.states.async_set("sensor.radio2g4_channel", "6", {"friendly_name": "RADIO2G4 csatorna"})
+    wifi = render("Wi-Fi")
+    assert "5 GHz csatorna" in wifi and "2,4 GHz csatorna" in wifi
+    hass.states.async_set(
+        "sensor.traffic", "1230000000", {"device_class": "data_size", "unit_of_measurement": "B"}
+    )
+    assert "1,23 GB" in render("Adatforgalom")
+
+
 async def test_connection_failure_after_cooldown_clears_issue(hass, gateway):
     """A different retry failure must not leave the busy warning behind."""
     from homeassistant.helpers.update_coordinator import UpdateFailed

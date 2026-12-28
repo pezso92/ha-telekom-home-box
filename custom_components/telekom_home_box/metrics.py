@@ -6,6 +6,11 @@ from dataclasses import dataclass
 from dataclasses import field as dataclass_field
 from typing import Any
 
+_MAC_IN_TEXT = re.compile(
+    r"(?<![0-9a-f])(?:(?:[0-9a-f]{2}[:_-]){5}[0-9a-f]{2}|[0-9a-f]{12})(?![0-9a-f])",
+    re.IGNORECASE,
+)
+
 
 @dataclass(frozen=True)
 class Reading:
@@ -42,7 +47,7 @@ def connected_hosts(devices: Any) -> tuple[ConnectedHost, ...] | None:
     def display_text(value: Any, limit: int) -> str | None:
         if not isinstance(value, str):
             return None
-        value = "".join(c for c in value if c.isprintable()).strip()[:limit]
+        value = "".join(c for c in value if c.isprintable()).strip()
         if not value:
             return None
         try:
@@ -50,9 +55,9 @@ def connected_hosts(devices: Any) -> tuple[ConnectedHost, ...] | None:
             return None
         except ValueError:
             pass
-        if re.fullmatch(r"(?:[0-9a-fA-F]{2}[:-]){5}[0-9a-fA-F]{2}|[0-9a-fA-F]{12}", value):
+        if _MAC_IN_TEXT.fullmatch(value):
             return None
-        return value
+        return _MAC_IN_TEXT.sub("…", value)[:limit]
 
     hosts = []
     for device in devices:

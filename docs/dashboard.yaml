@@ -1,14 +1,16 @@
 # Telekom Home Box Monitor
-# Add as a Manual card. Enabled entities are discovered automatically.
+# Add as a Manual card. Labels are Hungarian; enabled entities are discovered automatically.
 type: vertical-stack
 cards:
   - type: markdown
     title: Telekom Home Box
     content: |-
       {% set items = expand(integration_entities('telekom_home_box')) %}
-      {% set ns = namespace(wan=none, count=none, uptime=none) %}
+      {% set ns = namespace(wan=none, count=none, uptime=none, paused=false) %}
       {% for e in items %}
-        {% if e.attributes.get('device_class') == 'enum' and 'primary' in (e.attributes.get('options') or []) %}
+        {% if e.domain == 'switch' and e.state == 'on' %}
+          {% set ns.paused = true %}
+        {% elif e.attributes.get('device_class') == 'enum' and 'primary' in (e.attributes.get('options') or []) %}
           {% set ns.wan = e.state %}
         {% elif e.attributes.get('device_class') == 'duration' and e.attributes.get('unit_of_measurement') == 's' %}
           {% set ns.uptime = e.state %}
@@ -16,7 +18,9 @@ cards:
           {% set ns.count = e.state %}
         {% endif %}
       {% endfor %}
-      {% if not items %}
+      {% if ns.paused %}
+      ⏸ **Router-hozzáférés szüneteltetve**
+      {% elif not items %}
       ⚪ Nincs betöltött érzékelő.
       {% else %}
       **WAN** · {{ {'primary': '🟢 Elsődleges', 'backup': '🟡 Tartalék', 'offline': '🔴 Interfészek leállva'}.get(ns.wan, '⚪ Nincs adat') }}
@@ -40,6 +44,15 @@ cards:
             {% set value = ('%.2f' | format(e.state | float) | replace('.', ',') ~ ' ' ~ (e.attributes.get('unit_of_measurement') or '')) if is_number(e.state) else 'Nincs adat' %}
             {% set ns.rows = ns.rows + ['**' ~ label ~ '** · ' ~ value] %}
           {% endfor %}
+          {% for e in items | sort(attribute='name') %}
+            {% if e.domain == 'binary_sensor' and ('optikai' in e.name | lower or 'optical' in e.name | lower or 'optical' in e.entity_id) %}
+              {% set status = '🟢 Kapcsolódva' if e.state == 'on' else '⚪ Leválasztva' if e.state == 'off' else '⚪ Nincs adat' %}
+              {% set ns.rows = ns.rows + ['**Kapcsolat** · ' ~ status] %}
+            {% elif e.domain == 'sensor' and e.attributes.get('device_class') == 'enum' and 'normal' in (e.attributes.get('options') or []) %}
+              {% set quality = {'normal': '🟢 Normál', 'warning': '🟡 Figyelmeztetés', 'critical': '🔴 Kritikus'}.get(e.state, '⚪ Nincs adat') %}
+              {% set ns.rows = ns.rows + ['**Jelminőség** · ' ~ quality] %}
+            {% endif %}
+          {% endfor %}
           {{ ns.rows | join('\n\n') if ns.rows else 'Nincs engedélyezett mérés.' }}
       - type: markdown
         title: Wi-Fi
@@ -49,10 +62,12 @@ cards:
           {% for e in items | sort(attribute='name') %}
             {% set dn = device_attr(e.entity_id, 'name_by_user') or device_attr(e.entity_id, 'name') %}
             {% set label = e.name | replace(dn ~ ' ', '', 1) if dn and e.name.startswith(dn ~ ' ') else e.name %}
-            {% if e.domain == 'binary_sensor' and ('radio' in label | lower or 'wi-fi' in label | lower) %}
-              {% set ns.rows = ns.rows + ['**' ~ label | replace('RADIO2G4', '2,4 GHz') | replace('RADIO5G', '5 GHz') | replace(' Wi-Fi rádiókapcsolat', '') ~ '** · ' ~ ('🟢' if e.state == 'on' else '⚪' if e.state == 'off' else '❔')] %}
-            {% elif e.domain == 'sensor' and 'csatorna' in label | lower %}
-              {% set ns.rows = ns.rows + ['**' ~ label | replace('RADIO2G4', '2,4 GHz') | replace('RADIO5G', '5 GHz') ~ '** · ' ~ e.state] %}
+            {% set lower = label | lower %}
+            {% set band = '2,4 GHz' if '2g4' in lower else '5 GHz' if '5g' in lower else label %}
+            {% if e.domain == 'binary_sensor' and ('radio' in lower or 'wi-fi' in lower) %}
+              {% set ns.rows = ns.rows + ['**' ~ band ~ '** · ' ~ ('🟢' if e.state == 'on' else '⚪' if e.state == 'off' else '❔')] %}
+            {% elif e.domain == 'sensor' and ('csatorna' in lower or 'channel' in lower) %}
+              {% set ns.rows = ns.rows + ['**' ~ band ~ ' csatorna** · ' ~ (e.state if is_number(e.state) else 'Nincs adat')] %}
             {% endif %}
           {% endfor %}
           {{ ns.rows | join('\n\n') if ns.rows else 'Nincs engedélyezett mérés.' }}
@@ -71,20 +86,32 @@ cards:
     title: Csatlakozott eszközök
     content: |-
       {% set items = expand(integration_entities('telekom_home_box')) %}
-      {% set ns = namespace(found=false, rows=[]) %}
-      {% for e in items if e.attributes.get('devices') is not none %}
+      {% set ns = namespace(found=false, details=false, paused=false, rows=[]) %}
+      {% for e in items %}
+        {% if e.domain == 'switch' and e.state == 'on' %}
+          {% set ns.paused = true %}
+        {% endif %}
+        {% if e.domain == 'sensor' and (e.entity_id.endswith('_connected_devices_details') or e.name.endswith('Csatlakozott eszközök részletei') or e.name.endswith('Connected device details')) %}
+          {% set ns.details = true %}
+        {% endif %}
+        {% if e.attributes.get('devices') is not none %}
         {% set ns.found = true %}
         {% for d in e.attributes.get('devices') %}
-          {% set name = (d.get('name') or 'Névtelen eszköz') | regex_replace('[^\\w .()-]', '') %}
-          {% set conn = (d.get('connection') or '') | regex_replace('[^\\w .()-]', '') %}
+          {% set name = (d.get('name') or 'Névtelen eszköz') | regex_replace('[^\\w .()…-]', '') %}
+          {% set conn = (d.get('connection') or '') | regex_replace('[^\\w .()…-]', '') %}
           {% set ns.rows = ns.rows + ['• **' ~ name ~ '**' ~ (' · ' ~ conn if conn else '')] %}
         {% endfor %}
         {% if e.attributes.get('devices_truncated') %}
           {% set ns.rows = ns.rows + ['A lista első 256 eszköze látható.'] %}
         {% endif %}
+        {% endif %}
       {% endfor %}
-      {% if ns.found %}
+      {% if ns.paused %}
+      ⏸ A router-hozzáférés szüneteltetve van.
+      {% elif ns.found %}
       {{ ns.rows | join('\n') if ns.rows else 'A router nem jelent aktív eszközt.' }}
+      {% elif ns.details %}
+      A részletes eszközlista jelenleg nem elérhető.
       {% else %}
       A név szerinti listához engedélyezd a **Csatlakozott eszközök részletei** érzékelőt az integráció eszközoldalán. Ehhez a részletes listát támogató verzió szükséges.
       {% endif %}
@@ -99,6 +126,7 @@ cards:
         {% if is_number(e.state) and e.attributes.get('unit_of_measurement') == 'B' %}
           {% set n = e.state | float %}
           {% set value = ('%.2f' | format(n / 1e12) ~ ' TB') if n >= 1e12 else ('%.2f' | format(n / 1e9) ~ ' GB') if n >= 1e9 else ('%.2f' | format(n / 1e6) ~ ' MB') %}
+          {% set value = value | replace('.', ',') %}
         {% else %}
           {% set value = 'Nincs adat' %}
         {% endif %}

@@ -52,9 +52,9 @@ Az **Eszközök és szolgáltatások** oldalon a Telekom Home Box Monitor menüj
 
 A jelminőség a router által jelentett küszöbértékeket használja. A küszöbön vagy azon kívül lévő érték kritikus, a küszöbtől legfeljebb 1 dB-re lévő érték figyelmeztetés, a többi normál. Ez tájékoztató besorolás. Érvényes küszöbértékek nélkül nem készül jelminőség-érzékelő.
 
-Saját irányítópulthoz használhatod a [kompakt mintakártyát](docs/dashboard.yaml). A teljes YAML-t add hozzá kézi kártyaként. A kártya automatikusan megkeresi az engedélyezett entitásokat. A kapcsolat állapotát a router jelenti, ez önmagában nem igazolja az internet elérhetőségét.
+Saját irányítópulthoz használhatod a [kompakt mintakártyát](docs/dashboard.yaml). A teljes YAML-t add hozzá kézi kártyaként. A kártya magyar feliratokat használ, és automatikusan megkeresi az engedélyezett entitásokat. A kapcsolat állapotát a router jelenti, ez önmagában nem igazolja az internet elérhetőségét.
 
-Az eszköznevekhez az integráció eszközoldalán engedélyezd a **Csatlakozott eszközök részletei** érzékelőt. Alapból ki van kapcsolva. A lista csak az aktív eszközöket tartalmazza, amennyiben a router közli az aktivitást. A név és a kapcsolattípus a firmware-től függően hiányozhat. Az érzékelő külön IP- vagy MAC-cím mezőt nem közöl. A nevek a HA aktuális állapotában láthatók, a `devices` attribútumot a Recorder nem naplózza. A Home Assistant többi felhasználója és az állapotváltozásokat figyelő integrációk hozzáférhetnek az aktuális listához.
+Az eszköznevekhez az integráció eszközoldalán engedélyezd a **Csatlakozott eszközök részletei** érzékelőt. Alapból ki van kapcsolva. A lista csak az aktív eszközöket tartalmazza, amennyiben a router közli az aktivitást. A név és a kapcsolattípus a firmware-től függően hiányozhat. Az érzékelő külön IP- vagy MAC-cím mezőt nem közöl. A névben felismert MAC-címeket kitakarja. A nevek a HA aktuális állapotában láthatók, a `devices` attribútumot a Recorder nem naplózza. A Home Assistant többi felhasználója és az állapotváltozásokat figyelő integrációk hozzáférhetnek az aktuális listához.
 
 ## A router webes felületének használata
 

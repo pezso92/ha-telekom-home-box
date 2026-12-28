@@ -52,9 +52,9 @@ In **Devices & services**, open the Telekom Home Box Monitor menu and select **R
 
 Signal quality uses the thresholds reported by the gateway. A value at or beyond either threshold is critical, a value within 1 dB of a threshold is a warning, and other values are normal. This is an informational classification. No quality sensor is created without valid thresholds.
 
-Add the [compact example card](docs/dashboard.yaml) as a manual card using the complete YAML. It discovers enabled entities automatically. The gateway reports link state, which alone does not establish internet reachability.
+Add the [compact example card](docs/dashboard.yaml) as a manual card using the complete YAML. Its labels are Hungarian and it discovers enabled entities automatically. The gateway reports link state, which alone does not establish internet reachability.
 
-To see device names, enable **Connected device details** on the integration's device page. It is disabled by default. The list includes active devices when activity is reported. Names and connection types depend on the firmware. The sensor does not expose separate IP or MAC address fields. Names are visible in current HA state, and the `devices` attribute is excluded from Recorder. Other HA users and integrations listening to state changes may access the current list.
+To see device names, enable **Connected device details** on the integration's device page. It is disabled by default. The list includes active devices when activity is reported. Names and connection types depend on the firmware. The sensor does not expose separate IP or MAC address fields. Recognizable MAC addresses in names are redacted. Names are visible in current HA state, and the `devices` attribute is excluded from Recorder. Other HA users and integrations listening to state changes may access the current list.
 
 ## Using the router web interface
 

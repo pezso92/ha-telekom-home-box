@@ -42,6 +42,20 @@ def test_unknown_host_activity_is_not_reported_as_empty():
     assert connected_hosts([]) == ()
 
 
+@pytest.mark.parametrize(
+    "address",
+    ["AA:BB:CC:DD:EE:FF", "AA-BB-CC-DD-EE-FF", "AA_BB_CC_DD_EE_FF", "aabbccddeeff"],
+)
+def test_host_names_do_not_leak_embedded_mac_addresses(address):
+    """Redact addresses before truncation and omit address-only names."""
+    hosts = connected_hosts([
+        SimpleNamespace(active=True, host_name=f"android-{address}", interface_type="Wi-Fi"),
+        SimpleNamespace(active=True, host_name=address),
+        SimpleNamespace(active=True, host_name="x" * 75 + "-" + address),
+    ])
+    assert {host.name for host in hosts} == {None, "android-…", "x" * 75 + "-…"}
+
+
 @pytest.mark.parametrize("value", [None, True, "", "nan", "inf", math.inf, {}, "bad"])
 def test_invalid_numbers(value):
     """Missing and nonfinite numbers must not become zero."""
