@@ -38,7 +38,8 @@
       "login_locked": "The router has temporarily locked login. Wait before trying again.",
       "session_busy": "The router has reached its session limit. Close its web interface and wait before trying again.",
       "unsupported": "The gateway did not return a supported response.",
-      "wrong_device": "The address now points to a different gateway."
+      "wrong_device": "The address now points to a different gateway.",
+      "session_interrupted": "The gateway session was interrupted or logout could not be confirmed. Wait before trying again."
     },
     "abort": {
       "already_configured": "This gateway is already configured.",
@@ -136,6 +137,11 @@
       },
       "radios_link": {
         "name": "{interface} Wi-Fi radio link"
+      }
+    },
+    "switch": {
+      "access_pause": {
+        "name": "Pause router access"
       }
     }
   }

@@ -14,6 +14,8 @@ from sagemcom_api.enums import ApiMode, EncryptionMethod
 from sagemcom_api.exceptions import (
     AccessRestrictionException,
     BadRequestException,
+    InvalidSessionException,
+    UnauthorizedException,
     UnknownException,
     UnknownPathException,
     UnsupportedHostException,
@@ -40,6 +42,21 @@ UNAVAILABLE_PATH = (
     AccessRestrictionException,
     TypeError,  # The client does not check for null or missing response values.
 )
+
+
+class GatewaySessionInterrupted(Exception):
+    """The gateway rejected an existing session. Do not log in again."""
+
+
+class GatewayClient(SagemcomClient):
+    """Prevent the library's read retries from opening a second login."""
+
+    async def login(self):
+        """Allow only the initial login for this client."""
+        if getattr(self, "_login_attempted", False):
+            raise GatewaySessionInterrupted
+        self._login_attempted = True
+        return await super().login()
 
 
 def normalize_host(value: str) -> str:
@@ -96,7 +113,7 @@ async def gateway_session(
 ) -> AsyncIterator[SagemcomClient]:
     """Open a bounded SHA-512 session and attempt a bounded logout."""
     with _quiet_gateway_backoff():
-        async with SagemcomClient(
+        async with GatewayClient(
             host,
             username,
             password,
@@ -106,21 +123,36 @@ async def gateway_session(
             api_mode=ApiMode.LEGACY,
         ) as client:
             logged_in = False
+            interrupted = False
+            completed = False
             try:
                 async with asyncio.timeout(TIMEOUT):
                     await client.login()
                     logged_in = True
                     yield client
+                    completed = True
+            except GatewaySessionInterrupted:
+                # The session is no longer ours. Do not send a logout either.
+                interrupted = True
+                raise
+            except (InvalidSessionException, UnauthorizedException) as exc:
+                if not logged_in:
+                    raise
+                interrupted = True
+                raise GatewaySessionInterrupted from exc
             finally:
                 # Release the session even after a timeout or cancellation, because the
                 # gateway allows few of them. Logout has its own deadline, outside the one above.
-                if logged_in:
+                if logged_in and not interrupted:
                     try:
                         async with asyncio.timeout(LOGOUT_TIMEOUT):
                             await client.logout()
                     except Exception as exc:  # Cleanup must not hide the original error.
                         # Router responses can contain private information. Never log them.
                         _LOGGER.debug("Gateway logout failed (%s)", type(exc).__name__)
+                        if completed:
+                            # A new login could collide with the session left behind.
+                            raise GatewaySessionInterrupted from exc
 
 
 async def validate_gateway(host: str, username: str, password: str, ssl: bool) -> dict[str, Any]:

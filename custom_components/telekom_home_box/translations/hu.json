@@ -38,7 +38,8 @@
       "login_locked": "A router átmenetileg zárolta a belépést. Várj az újrapróbálással.",
       "session_busy": "A router elérte a megnyitott munkamenetek korlátját. Zárd be a webes felületét, majd várj az újrapróbálással.",
       "unsupported": "Az átjáró nem támogatott választ adott.",
-      "wrong_device": "A cím most egy másik átjáróra mutat."
+      "wrong_device": "A cím most egy másik átjáróra mutat.",
+      "session_interrupted": "A router munkamenete megszakadt, vagy a kijelentkezés nem igazolható. Várj az újrapróbálással."
     },
     "abort": {
       "already_configured": "Ez az átjáró már be van állítva.",
@@ -136,6 +137,11 @@
       },
       "radios_link": {
         "name": "{interface} Wi-Fi rádiókapcsolat"
+      }
+    },
+    "switch": {
+      "access_pause": {
+        "name": "Router-hozzáférés szüneteltetése"
       }
     }
   }

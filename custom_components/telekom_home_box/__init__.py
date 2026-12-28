@@ -6,11 +6,12 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_SCAN_INTERVAL
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers.storage import Store
 
 from .const import DEFAULT_INTERVAL, DOMAIN
 from .coordinator import HomeBoxCoordinator
 
-PLATFORMS = ["sensor", "binary_sensor"]
+PLATFORMS = ["sensor", "binary_sensor", "switch"]
 type HomeBoxConfigEntry = ConfigEntry[HomeBoxCoordinator]
 
 
@@ -21,7 +22,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: HomeBoxConfigEntry) -> b
         entry,
         timedelta(seconds=entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_INTERVAL)),
     )
-    await coordinator.async_config_entry_first_refresh()
+    await coordinator.async_load_pause()
+    if not coordinator.paused:
+        await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
@@ -45,3 +48,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: HomeBoxConfigEntry) -> b
 async def async_unload_entry(hass: HomeAssistant, entry: HomeBoxConfigEntry) -> bool:
     """Unload the gateway platforms."""
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: HomeBoxConfigEntry) -> None:
+    """Remove the saved access-pause setting when the entry is removed."""
+    await Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.access").async_remove()
