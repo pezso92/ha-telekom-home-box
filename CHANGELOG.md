@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.8
+
+- Add an opt-in connected device details sensor with active host names and connection types when reported.
+- Redact recognizable MAC addresses in display names and exclude the device list from Recorder.
+- Add a compact Hungarian dashboard with optical quality and link state, Wi-Fi, Ethernet and traffic.
+- Show paused and unavailable states in the dashboard and recognize English and Hungarian channel labels.
+
+The device details sensor is disabled by default. Host names and connection types still need verification on a real 5670. The dashboard is an optional manual card.
+
 ## 0.1.7
 
 - Add a persistent switch to pause router access before opening the web interface.
