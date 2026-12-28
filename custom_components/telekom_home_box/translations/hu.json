@@ -38,7 +38,8 @@
       "login_locked": "A router átmenetileg zárolta a belépést. Várj az újrapróbálással.",
       "session_busy": "A router elérte a megnyitott munkamenetek korlátját. Zárd be a webes felületét, majd várj az újrapróbálással.",
       "unsupported": "Az átjáró nem támogatott választ adott.",
-      "wrong_device": "A cím most egy másik átjáróra mutat."
+      "wrong_device": "A cím most egy másik átjáróra mutat.",
+      "session_interrupted": "A router munkamenete megszakadt, vagy a be- illetve kijelentkezés nem igazolható. Várj az újrapróbálással."
     },
     "abort": {
       "already_configured": "Ez az átjáró már be van állítva.",
@@ -137,6 +138,26 @@
       "radios_link": {
         "name": "{interface} Wi-Fi rádiókapcsolat"
       }
+    },
+    "switch": {
+      "access_pause": {
+        "name": "Router-hozzáférés szüneteltetése"
+      }
+    }
+  },
+  "issues": {
+    "access_paused": {
+      "title": "A router hozzáférése szünetel: {name}",
+      "description": "A router érvénytelenítette a Home Assistant munkamenetét. Jelentkezz ki a router webes felületéről, majd az eszközoldalon kapcsold ki a Router-hozzáférés szüneteltetése kapcsolót."
+    },
+    "access_cooldown": {
+      "title": "A router lekérdezése késleltetve: {name}",
+      "description": "A router foglalt, a belépés zárolt, vagy a be- illetve kijelentkezés nem igazolható. Az integráció 10 perc múlva automatikusan újrapróbálja. A webes használat előtt szüneteltesd a hozzáférést."
+    }
+  },
+  "exceptions": {
+    "resume_failed": {
+      "message": "A router hozzáférése még szünetel vagy késleltetve van. Jelentkezz ki a webes felületről, majd ellenőrizd a Javítások oldalt."
     }
   }
 }

@@ -14,7 +14,11 @@ from homeassistant.helpers import (
     frame,
     issue_registry,
 )
-from sagemcom_api.exceptions import AuthenticationException, LoginRetryErrorException
+from sagemcom_api.exceptions import (
+    AuthenticationException,
+    LoginRetryErrorException,
+    MaximumSessionCountException,
+)
 
 from custom_components.telekom_home_box.const import DOMAIN
 from custom_components.telekom_home_box.diagnostics import async_get_config_entry_diagnostics
@@ -149,19 +153,224 @@ async def gateway(hass):
         await hass.config_entries.async_unload(result["result"].entry_id)
 
 
-async def test_login_lock_recovers_without_reauth(hass, gateway):
-    """Keep polling through a temporary login lock."""
+async def test_login_lock_cools_down_without_reauth(hass, gateway):
+    """Retry after the cooldown rather than stopping indefinitely."""
     entry, fetch = gateway
     fetch.side_effect = LoginRetryErrorException()
     await entry.runtime_data.async_refresh()
     await hass.async_block_till_done()
-    assert not entry.runtime_data.last_update_success
+    assert not entry.runtime_data.paused
+    assert entry.runtime_data.cooldown_until is not None
+    assert not entry.runtime_data.readings_available
+    issues = issue_registry.async_get(hass)
+    issue_id = f"{entry.entry_id}_access_cooldown"
+    assert issues.async_get_issue(DOMAIN, issue_id) is not None
     assert not hass.config_entries.flow.async_progress()
-    assert entry.runtime_data._unsub_refresh is not None
 
     fetch.side_effect = None
+    fetch.reset_mock()
     await entry.runtime_data.async_refresh()
+    fetch.assert_not_awaited()
+    entry.runtime_data.cooldown_until = hass.loop.time() - 1
+    await entry.runtime_data.async_refresh()
+    assert not entry.runtime_data.paused
+    assert entry.runtime_data.cooldown_until is None
     assert entry.runtime_data.last_update_success
+    assert issues.async_get_issue(DOMAIN, issue_id) is None
+    fetch.assert_awaited_once()
+
+
+async def test_pause_survives_reload_without_login(hass, gateway):
+    """A paused entry loads its switch without contacting the router."""
+    entry, fetch = gateway
+    await entry.runtime_data.async_set_paused(True)
+    assert any(state.state == "unavailable" for state in hass.states.async_all("sensor"))
+    fetch.reset_mock()
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.runtime_data.paused
+    fetch.assert_not_awaited()
+    assert any(state.state == "on" for state in hass.states.async_all("switch"))
+    await entry.runtime_data.async_set_paused(False)
+    await hass.async_block_till_done()
+    fetch.assert_awaited_once()
+    assert entry.runtime_data.last_update_success
+
+
+async def test_busy_gateway_loads_pause_switch(hass):
+    """A busy gateway must not cause repeated setup logins."""
+    with (
+        patch(
+            "custom_components.telekom_home_box.config_flow.validate_gateway",
+            new=AsyncMock(return_value={"id": "021122334455", "model": "F@ST 5670"}),
+        ),
+        patch(
+            "custom_components.telekom_home_box.coordinator.fetch_readings",
+            new=AsyncMock(side_effect=MaximumSessionCountException()),
+        ) as fetch,
+    ):
+        flow = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
+        result = await hass.config_entries.flow.async_configure(
+            flow["flow_id"],
+            {"host": "192.168.1.1", "username": "admin", "password": "test", "ssl": False},
+        )
+        await hass.async_block_till_done()
+        entry = result["result"]
+        assert entry.state is config_entries.ConfigEntryState.LOADED
+        assert not entry.runtime_data.paused
+        assert entry.runtime_data.cooldown_until is not None
+        (switch,) = hass.states.async_all("switch")
+        assert switch.state == "off"
+        await entry.runtime_data.async_refresh()
+        fetch.assert_awaited_once()
+        await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_pause_switch_controls_access(hass, gateway):
+    """The switch can pause and resume access through Home Assistant."""
+    entry, fetch = gateway
+    (switch,) = hass.states.async_all("switch")
+    fetch.reset_mock()
+    await hass.services.async_call(
+        "switch", "turn_on", {"entity_id": switch.entity_id}, blocking=True
+    )
+    assert entry.runtime_data.paused
+    await entry.runtime_data.async_refresh()
+    fetch.assert_not_awaited()
+    await hass.services.async_call(
+        "switch", "turn_off", {"entity_id": switch.entity_id}, blocking=True
+    )
+    assert not entry.runtime_data.paused
+    fetch.assert_awaited_once()
+
+
+async def test_interrupted_session_pauses_polling(hass, gateway):
+    """Stop polling when another client displaced the session."""
+    from custom_components.telekom_home_box.api import GatewaySessionInterrupted
+
+    entry, fetch = gateway
+    fetch.side_effect = GatewaySessionInterrupted()
+    await entry.runtime_data.async_refresh()
+    assert entry.runtime_data.paused
+    assert entry.runtime_data._pause_reason == "interrupted"
+    issues = issue_registry.async_get(hass)
+    issue_id = f"{entry.entry_id}_access_paused"
+    assert issues.async_get_issue(DOMAIN, issue_id) is not None
+    fetch.reset_mock()
+    await entry.runtime_data.async_refresh()
+    fetch.assert_not_awaited()
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.runtime_data.paused
+    assert issues.async_get_issue(DOMAIN, issue_id) is not None
+    fetch.assert_not_awaited()
+    fetch.side_effect = None
+    await entry.runtime_data.async_set_paused(False)
+    assert issues.async_get_issue(DOMAIN, issue_id) is None
+
+
+async def test_unconfirmed_logout_keeps_fresh_data_then_retries(hass, gateway):
+    """Keep the successful reading and delay the next login."""
+    entry, fetch = gateway
+    fresh = replace(fetch.return_value, firmware="new", logout_confirmed=False)
+    fetch.return_value = fresh
+    await entry.runtime_data.async_refresh()
+    assert entry.runtime_data.data == fresh
+    assert entry.runtime_data.readings_available
+    assert entry.runtime_data.cooldown_until is not None
+    fetch.reset_mock()
+    await entry.runtime_data.async_refresh()
+    fetch.assert_not_awaited()
+    fetch.return_value = replace(fresh, logout_confirmed=True)
+    entry.runtime_data.cooldown_until = hass.loop.time() - 1
+    await entry.runtime_data.async_refresh()
+    fetch.assert_awaited_once()
+    assert entry.runtime_data.cooldown_until is None
+    assert entry.runtime_data.data.logout_confirmed
+
+
+async def test_unconfirmed_login_cools_down(hass, gateway):
+    """A lost login reply must not cause another immediate login."""
+    from custom_components.telekom_home_box.api import GatewayLoginUnconfirmed
+
+    entry, fetch = gateway
+    fetch.side_effect = GatewayLoginUnconfirmed()
+    await entry.runtime_data.async_refresh()
+    assert entry.runtime_data.cooldown_until is not None
+    assert not entry.runtime_data.paused
+    fetch.reset_mock()
+    await entry.runtime_data.async_refresh()
+    fetch.assert_not_awaited()
+
+
+async def test_connection_failure_after_cooldown_clears_issue(hass, gateway):
+    """A different retry failure must not leave the busy warning behind."""
+    from homeassistant.helpers.update_coordinator import UpdateFailed
+
+    from custom_components.telekom_home_box.api import GatewayLoginUnconfirmed
+
+    entry, fetch = gateway
+    coordinator = entry.runtime_data
+    fetch.side_effect = GatewayLoginUnconfirmed()
+    await coordinator.async_refresh()
+    issues = issue_registry.async_get(hass)
+    issue_id = f"{entry.entry_id}_access_cooldown"
+    assert issues.async_get_issue(DOMAIN, issue_id) is not None
+    coordinator.cooldown_until = hass.loop.time() - 1
+    fetch.side_effect = ConnectionError()
+    await coordinator.async_refresh()
+    assert coordinator.cooldown_until is None
+    assert issues.async_get_issue(DOMAIN, issue_id) is None
+    assert not coordinator.last_update_success
+    assert isinstance(coordinator.last_exception, UpdateFailed)
+    assert coordinator.update_interval == coordinator._poll_interval
+
+
+async def test_unreachable_gateway_at_startup_retries_setup(hass):
+    """An unreachable gateway should use HA's setup retry mechanism."""
+    with (
+        patch(
+            "custom_components.telekom_home_box.config_flow.validate_gateway",
+            new=AsyncMock(return_value={"id": "021122334455", "model": "F@ST 5670"}),
+        ),
+        patch(
+            "custom_components.telekom_home_box.coordinator.fetch_readings",
+            new=AsyncMock(side_effect=ConnectionError()),
+        ),
+    ):
+        flow = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
+        result = await hass.config_entries.flow.async_configure(
+            flow["flow_id"],
+            {"host": "192.168.1.1", "username": "admin", "password": "test", "ssl": False},
+        )
+        await hass.async_block_till_done()
+        entry = result["result"]
+        assert entry.state is config_entries.ConfigEntryState.SETUP_RETRY
+
+
+async def test_pause_waits_for_active_poll(hass, gateway):
+    """Do not finish pausing while a session is still in use."""
+    import asyncio
+
+    entry, fetch = gateway
+    started = asyncio.Event()
+    finish = asyncio.Event()
+    data = fetch.return_value
+
+    async def slow_fetch(*args):
+        started.set()
+        await finish.wait()
+        return data
+
+    fetch.side_effect = slow_fetch
+    poll = asyncio.create_task(entry.runtime_data.async_refresh())
+    await started.wait()
+    pause = asyncio.create_task(entry.runtime_data.async_set_paused(True))
+    await asyncio.sleep(0)
+    assert not pause.done()
+    finish.set()
+    await asyncio.gather(poll, pause)
+    assert entry.runtime_data.paused
 
 
 async def test_reauth_reloads_once(hass, gateway):

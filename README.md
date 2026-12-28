@@ -53,6 +53,16 @@ A jelminőség a router által jelentett küszöbértékeket használja. A küsz
 
 Saját irányítópulthoz használhatod a [minta Markdown-kártyát](docs/dashboard.yaml). A mintában szereplő entitásazonosítót cseréld a saját érzékelőd azonosítójára. A kapcsolat állapotát a router jelenti, ez önmagában nem igazolja az internet elérhetőségét.
 
+## A router webes felületének használata
+
+Az 5670 egyes firmware-verziói egyszerre csak egy munkamenetet engednek. A webes belépés megszakíthatja a Home Assistant lekérdezését.
+
+1. Az integráció eszközoldalán kapcsold be a **Router-hozzáférés szüneteltetése** kapcsolót. Várd meg, amíg bekapcsolt állapotot jelez.
+2. Ezután lépj be a router webes felületére.
+3. Ha végeztél, jelentkezz ki a routerből, majd kapcsold ki a szüneteltetést.
+
+A kézi szüneteltetés újraindítás után is megmarad. Ha a router érvényteleníti a HA munkamenetét, az integráció tartósan szüneteltet, és a Javítások oldalon jelzi ezt. Foglaltság, belépési zárolás vagy nem igazolt be- illetve kijelentkezés esetén 10 perc múlva újrapróbálja a lekérdezést. A sikeresen kiolvasott adat megmarad, ha csak a kijelentkezés bizonytalan. A késleltetés újraindításkor megszűnik. A webes belépés előtt kézzel szüneteltess, mert a router nem feltétlenül jelzi előre, hogy másik munkamenet aktív.
+
 ## Ha nem sikerül a csatlakozás
 
 - Ha telepítés után nem találod az integrációt, ellenőrizd a Marketplace **Telepítve** listáját, majd az **Integráció hozzáadása** keresőjét. Ha továbbra sincs ott, nézd meg a **Beállítások → Rendszer → Naplók** alatt a `telekom_home_box` hibákat, és ellenőrizd a Home Assistant verzióját.

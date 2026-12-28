@@ -133,7 +133,7 @@ async def test_logout_on_read_failure():
     client = AsyncMock()
     client.__aenter__.return_value = client
     client.get_device_info.side_effect = ValueError("private response")
-    with patch.object(api, "SagemcomClient", return_value=client):
+    with patch.object(api, "GatewayClient", return_value=client):
         with pytest.raises(ValueError):
             await api.fetch_readings("router", "admin", "password", False)
     client.logout.assert_awaited_once()
@@ -162,7 +162,7 @@ async def test_optional_path_fallback(error):
         raise error()
 
     client.get_value_by_xpath.side_effect = get_path
-    with patch.object(api, "SagemcomClient", return_value=client):
+    with patch.object(api, "GatewayClient", return_value=client):
         data = await api.fetch_readings("router", "admin", "password", False)
     assert data.readings["optical_optical0_link"].value is True
     assert data.readings["connected_devices"].value == 0
@@ -176,7 +176,7 @@ async def test_host_list_error_keeps_other_readings():
     client.get_device_info.return_value = DeviceInfo(up_time=10)
     client.get_hosts.side_effect = UnknownException()
     client.get_values_by_xpaths.return_value = {}
-    with patch.object(api, "SagemcomClient", return_value=client):
+    with patch.object(api, "GatewayClient", return_value=client):
         data = await api.fetch_readings("router", "admin", "password", False)
     assert set(data.readings) == {"uptime"}
 
@@ -201,7 +201,7 @@ async def test_backoff_logs_are_private_to_gateway(caplog):
     client.__aenter__.return_value = client
     client.login.side_effect = login
     other = asyncio.create_task(other_integration())
-    with patch.object(api, "SagemcomClient", return_value=client):
+    with patch.object(api, "GatewayClient", return_value=client):
         async with api.gateway_session("router", "admin", "password", False):
             pass
     await other
@@ -233,7 +233,7 @@ async def test_interrupted_read_releases_session(monkeypatch, cancelled, logout_
 
     client.get_device_info.side_effect = slow_read
     client.logout.side_effect = logout
-    with patch.object(api, "SagemcomClient", return_value=client):
+    with patch.object(api, "GatewayClient", return_value=client):
         task = asyncio.create_task(api.fetch_readings("router", "admin", "password", False))
         await reading.wait()
         if cancelled:
@@ -262,7 +262,7 @@ async def test_late_read_leaves_time_for_logout(monkeypatch):
         logged_out = True
 
     client.logout.side_effect = logout
-    with patch.object(api, "SagemcomClient", return_value=client):
+    with patch.object(api, "GatewayClient", return_value=client):
         async with api.gateway_session("router", "admin", "password", False):
             await asyncio.sleep(0.1)
     assert logged_out
@@ -273,7 +273,7 @@ async def test_failed_login_does_not_log_out():
     client = AsyncMock()
     client.__aenter__.return_value = client
     client.login.side_effect = AuthenticationException()
-    with patch.object(api, "SagemcomClient", return_value=client):
+    with patch.object(api, "GatewayClient", return_value=client):
         with pytest.raises(AuthenticationException):
             await api.fetch_readings("router", "admin", "password", False)
     client.logout.assert_not_awaited()
@@ -281,7 +281,7 @@ async def test_failed_login_does_not_log_out():
 
 
 async def test_logout_has_its_own_deadline(monkeypatch):
-    """A stalled logout must not discard an otherwise successful read."""
+    """A stalled logout is reported without waiting indefinitely."""
     monkeypatch.setattr(api, "LOGOUT_TIMEOUT", 0.02)
     client = AsyncMock()
     client.__aenter__.return_value = client
@@ -290,8 +290,143 @@ async def test_logout_has_its_own_deadline(monkeypatch):
         await asyncio.sleep(10)
 
     client.logout.side_effect = slow_logout
-    with patch.object(api, "SagemcomClient", return_value=client):
-        async with asyncio.timeout(1), api.gateway_session("router", "admin", "password", False):
-            pass
+    with patch.object(api, "GatewayClient", return_value=client):
+        with pytest.raises(api.GatewayLogoutUnconfirmed):
+            async with (
+                asyncio.timeout(1),
+                api.gateway_session("router", "admin", "password", False),
+            ):
+                pass
     client.logout.assert_awaited_once()
     client.__aexit__.assert_awaited_once()
+
+
+async def test_unauthorized_after_login_does_not_log_out():
+    """A rejected existing session must not be used for logout."""
+    from sagemcom_api.exceptions import UnauthorizedException
+
+    client = AsyncMock()
+    client.__aenter__.return_value = client
+    client.get_device_info.side_effect = UnauthorizedException()
+    with patch.object(api, "GatewayClient", return_value=client):
+        with pytest.raises(api.GatewaySessionInterrupted):
+            await api.fetch_readings("router", "admin", "password", False)
+    client.logout.assert_not_awaited()
+
+
+async def test_invalid_session_never_relogs_or_logs_out():
+    """A displaced session must not steal or terminate the web login."""
+    methods = []
+
+    async def handle(request):
+        import json
+
+        payload = json.loads((await request.post())["req"])["request"]
+        method = payload["actions"][0]["method"]
+        methods.append(method)
+        if method == "logIn":
+            return web.json_response(
+                {
+                    "reply": {
+                        "error": {"description": "XMO_REQUEST_NO_ERR"},
+                        "actions": [
+                            {
+                                "id": 0,
+                                "error": {"description": "XMO_NO_ERR"},
+                                "callbacks": [{"parameters": {"id": 1, "nonce": "test"}}],
+                            }
+                        ],
+                    }
+                }
+            )
+        return web.json_response({"reply": {"error": {"description": "XMO_INVALID_SESSION_ERR"}}})
+
+    app = web.Application()
+    app.router.add_post("/cgi/json-req", handle)
+    async with TestServer(app) as server:
+        with pytest.raises(api.GatewaySessionInterrupted):
+            await api.fetch_readings(f"{server.host}:{server.port}", "admin", "test", False)
+    assert methods == ["logIn", "getValue"]
+
+
+async def test_lost_login_reply_is_not_resent():
+    """A login processed before a dropped reply must not be repeated."""
+    import json
+
+    methods = []
+
+    async def handle(request):
+        payload = json.loads((await request.post())["req"])["request"]
+        methods.append(payload["actions"][0]["method"])
+        request.transport.close()
+        return web.Response()
+
+    app = web.Application()
+    app.router.add_post("/cgi/json-req", handle)
+    async with TestServer(app) as server:
+        with pytest.raises(api.GatewayLoginUnconfirmed):
+            await api.fetch_readings(f"{server.host}:{server.port}", "admin", "test", False)
+    assert methods == ["logIn"]
+
+
+async def test_refused_connection_is_not_an_unconfirmed_login():
+    """A refused TCP connection cannot have created a router session."""
+    import socket
+
+    from sagemcom_api.client import SagemcomClient
+
+    from custom_components.telekom_home_box.config_flow import _validate
+
+    # Skip upstream connection retries while exercising its exception wrapping.
+    post_once = SagemcomClient._SagemcomClient__post_once.__wrapped__
+    with (
+        socket.socket() as sock,
+        patch.object(SagemcomClient, "_SagemcomClient__post_once", post_once),
+    ):
+        sock.bind(("127.0.0.1", 0))
+        host = f"127.0.0.1:{sock.getsockname()[1]}"
+        with pytest.raises(ConnectionError):
+            await api.fetch_readings(host, "admin", "test", False)
+        identity, error = await _validate(
+            {"host": host, "username": "admin", "password": "test", "ssl": False}
+        )
+    assert identity is None
+    assert error == "cannot_connect"
+
+
+async def test_unconfirmed_logout_keeps_readings():
+    """A failed logout must not discard the data already read."""
+    client = AsyncMock()
+    client.__aenter__.return_value = client
+    client.get_device_info.return_value = DeviceInfo(up_time=123)
+    client.get_hosts.return_value = []
+    client.get_values_by_xpaths.return_value = {}
+    client.logout.side_effect = TimeoutError()
+    with patch.object(api, "GatewayClient", return_value=client):
+        result = await api.fetch_readings("router", "admin", "password", False)
+    assert result.readings["uptime"].value == 123
+    assert not result.logout_confirmed
+
+
+async def test_validation_and_poll_share_session_lock():
+    """A config-flow login waits until a poll has logged out."""
+    client = AsyncMock()
+    client.__aenter__.return_value = client
+    started = asyncio.Event()
+    finish = asyncio.Event()
+
+    async def hold_session():
+        async with api.gateway_session("router", "admin", "password", False):
+            started.set()
+            await finish.wait()
+
+    with patch.object(api, "GatewayClient", return_value=client):
+        first = asyncio.create_task(hold_session())
+        await started.wait()
+        second = asyncio.create_task(hold_session())
+        await asyncio.sleep(0)
+        assert client.login.await_count == 1
+        finish.set()
+        await asyncio.gather(first, second)
+    assert client.login.await_count == 2
+    assert client.logout.await_count == 2

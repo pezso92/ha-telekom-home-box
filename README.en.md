@@ -53,6 +53,16 @@ Signal quality uses the thresholds reported by the gateway. A value at or beyond
 
 You can use the [example Markdown card](docs/dashboard.yaml) in your dashboard. Replace the example entity ID with your own sensor's ID. The gateway reports link state, which alone does not establish internet reachability.
 
+## Using the router web interface
+
+Some 5670 firmware versions allow only one session. A web login can interrupt a Home Assistant poll.
+
+1. On the integration's device page, turn on **Pause router access**. Wait until the switch shows on.
+2. Log in to the router web interface.
+3. Log out of the router, then turn the pause switch off.
+
+A manual pause survives a restart. If the gateway invalidates the HA session, access stays paused and a Repairs issue is raised. A busy gateway, login lock, or unconfirmed login or logout delays the next attempt for 10 minutes. Readings are retained if only logout was unconfirmed. The delay is cleared on restart. Pause manually before logging in, since the router may not expose an active session in advance.
+
 ## Troubleshooting
 
 - If the integration is missing after installation, check the Marketplace **Installed** list and search under **Add integration**. If it is still missing, check **Settings → System → Logs** for `telekom_home_box` errors and check your Home Assistant version.

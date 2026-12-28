@@ -45,6 +45,7 @@ class HomeBoxEntity(CoordinatorEntity[HomeBoxCoordinator]):
         """Mark missing readings unavailable."""
         return (
             super().available
+            and self.coordinator.readings_available
             and self._key in self.coordinator.data.readings
             and self.coordinator.data.readings[self._key].value is not None
         )
