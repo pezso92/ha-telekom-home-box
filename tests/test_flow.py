@@ -1,5 +1,6 @@
 """Check the real Home Assistant config flow and entity setup."""
 
+from dataclasses import replace
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
@@ -168,3 +169,37 @@ async def test_reauth_reloads_once(hass, gateway):
     assert entry.data["password"] == "new"
     assert entry.state is config_entries.ConfigEntryState.LOADED
     assert fetch.await_count == 1
+
+
+async def test_adding_moved_gateway_updates_address(hass, gateway):
+    """Follow a known gateway to its new address instead of only aborting."""
+    entry, fetch = gateway
+    fetch.reset_mock()
+    flow = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
+    result = await hass.config_entries.flow.async_configure(
+        flow["flow_id"],
+        {"host": "192.168.1.9", "username": "admin", "password": "test", "ssl": False},
+    )
+    await hass.async_block_till_done()
+    assert result["reason"] == "already_configured"
+    assert len(hass.config_entries.async_entries(DOMAIN)) == 1
+    assert entry.data["host"] == "192.168.1.9"
+    fetch.assert_awaited_once_with("192.168.1.9", "admin", "test", False)
+
+
+async def test_firmware_update_refreshes_device(hass, gateway):
+    """Show the new firmware version without reloading the entry."""
+    entry, fetch = gateway
+    fetch.return_value = replace(fetch.return_value, firmware="new")
+    await entry.runtime_data.async_refresh()
+    device = device_registry.async_get(hass).async_get_device({(DOMAIN, entry.unique_id)})
+    assert device.sw_version == "new"
+
+
+async def test_diagnostics_without_successful_setup(hass, gateway):
+    """Offer diagnostics even when the gateway has never answered."""
+    entry, _ = gateway
+    coordinator = entry.runtime_data
+    del entry.runtime_data
+    assert await async_get_config_entry_diagnostics(hass, entry) == {"last_update_success": False}
+    entry.runtime_data = coordinator

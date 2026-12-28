@@ -4,7 +4,8 @@ import asyncio
 import logging
 import re
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, contextmanager
+from contextvars import ContextVar
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -13,6 +14,7 @@ from sagemcom_api.enums import ApiMode, EncryptionMethod
 from sagemcom_api.exceptions import (
     AccessRestrictionException,
     BadRequestException,
+    UnknownException,
     UnknownPathException,
     UnsupportedHostException,
 )
@@ -21,16 +23,21 @@ from .metrics import GatewayData, build_readings
 
 _LOGGER = logging.getLogger(__name__)
 TIMEOUT = 60
+LOGOUT_TIMEOUT = 5
+_QUIET_BACKOFF: ContextVar[bool] = ContextVar("telekom_quiet_backoff", default=False)
 OPTIONAL_PATHS = {
     "optical": "Device/Optical/Interfaces",
     "ethernet": "Device/Ethernet/Interfaces",
     "radios": "Device/WiFi/Radios",
 }
+# Failures of one optional read, which must not discard the other readings.
 UNAVAILABLE_PATH = (
     UnknownPathException,
+    UnknownException,
     BadRequestException,
     UnsupportedHostException,
     AccessRestrictionException,
+    TypeError,  # The client does not check for null or missing response values.
 )
 
 
@@ -61,34 +68,61 @@ def normalize_mac(value: Any) -> str:
     return compact
 
 
+class _GatewayBackoffFilter(logging.Filter):
+    """Hide upstream exception messages only in this gateway's context."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        return not _QUIET_BACKOFF.get()
+
+
+@contextmanager
+def _quiet_gateway_backoff():
+    """Keep addresses in upstream backoff messages out of the HA log."""
+    logger = logging.getLogger("backoff")
+    log_filter = _GatewayBackoffFilter()
+    token = _QUIET_BACKOFF.set(True)
+    logger.addFilter(log_filter)
+    try:
+        yield
+    finally:
+        logger.removeFilter(log_filter)
+        _QUIET_BACKOFF.reset(token)
+
+
 @asynccontextmanager
 async def gateway_session(
     host: str, username: str, password: str, ssl: bool
 ) -> AsyncIterator[SagemcomClient]:
-    """Open one SHA-512 session and always attempt logout after login."""
-    async with SagemcomClient(
-        host,
-        username,
-        password,
-        EncryptionMethod.SHA512,
-        ssl=ssl,
-        verify_ssl=True,
-        api_mode=ApiMode.LEGACY,
-    ) as client:
-        await client.login()
-        try:
-            yield client
-        finally:
-            try:
-                await client.logout()
-            except Exception as exc:  # Cleanup must not hide the original error.
-                # Router responses can contain private information. Never log them.
-                _LOGGER.debug("Gateway logout failed (%s)", type(exc).__name__)
+    """Open a bounded SHA-512 session and attempt a bounded logout."""
+    with _quiet_gateway_backoff():
+        async with asyncio.timeout(TIMEOUT) as deadline:
+            async with SagemcomClient(
+                host,
+                username,
+                password,
+                EncryptionMethod.SHA512,
+                ssl=ssl,
+                verify_ssl=True,
+                api_mode=ApiMode.LEGACY,
+            ) as client:
+                await client.login()
+                try:
+                    yield client
+                finally:
+                    task = asyncio.current_task()
+                    # A timeout or external cancellation has already consumed its
+                    # cancellation here. Do not start another network request.
+                    if not deadline.expired() and not (task and task.cancelling()):
+                        try:
+                            async with asyncio.timeout(LOGOUT_TIMEOUT):
+                                await client.logout()
+                        except Exception as exc:  # Cleanup must not hide the original error.
+                            _LOGGER.debug("Gateway logout failed (%s)", type(exc).__name__)
 
 
 async def validate_gateway(host: str, username: str, password: str, ssl: bool) -> dict[str, Any]:
     """Validate credentials and return only gateway identity metadata."""
-    async with asyncio.timeout(TIMEOUT), gateway_session(host, username, password, ssl) as client:
+    async with gateway_session(host, username, password, ssl) as client:
         info = await client.get_device_info()
         return {
             "id": normalize_mac(info.mac_address),
@@ -100,7 +134,7 @@ async def validate_gateway(host: str, username: str, password: str, ssl: bool) -
 
 async def fetch_readings(host: str, username: str, password: str, ssl: bool) -> GatewayData:
     """Read basic data and supported optional interface paths."""
-    async with asyncio.timeout(TIMEOUT), gateway_session(host, username, password, ssl) as client:
+    async with gateway_session(host, username, password, ssl) as client:
         info = await client.get_device_info()
         hosts = None
         try:
@@ -108,9 +142,6 @@ async def fetch_readings(host: str, username: str, password: str, ssl: bool) -> 
             hosts = [device.active for device in devices]
         except UNAVAILABLE_PATH:
             _LOGGER.debug("Gateway does not expose the host list")
-        except TypeError:
-            # The client iterates the host list unchecked and fails when it is null.
-            _LOGGER.debug("Gateway returned an invalid host list")
         try:
             groups = await client.get_values_by_xpaths(
                 OPTIONAL_PATHS,

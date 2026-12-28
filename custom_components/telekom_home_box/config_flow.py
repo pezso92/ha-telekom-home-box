@@ -77,7 +77,8 @@ class TelekomHomeBoxFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     errors["base"] = error
                 elif identity is not None:
                     await self.async_set_unique_id(identity["id"])
-                    self._abort_if_unique_id_configured()
+                    # The gateway may have moved to a new address since it was added.
+                    self._abort_if_unique_id_configured(updates=data)
                     return self.async_create_entry(title=str(identity["model"]), data=data)
 
         defaults = user_input or {}

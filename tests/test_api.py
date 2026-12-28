@@ -1,12 +1,15 @@
 """Exercise the actual Sagemcom client against a local simulated XMO gateway."""
 
+import asyncio
+import logging
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestServer
-from sagemcom_api.exceptions import UnknownPathException
+from sagemcom_api.exceptions import UnknownException, UnknownPathException
+from sagemcom_api.models import DeviceInfo
 
 from custom_components.telekom_home_box import api
 
@@ -124,8 +127,9 @@ async def test_logout_on_read_failure():
     client.__aexit__.assert_awaited_once()
 
 
-async def test_optional_path_fallback():
-    """Keep available metrics when one optional path is restricted."""
+@pytest.mark.parametrize("error", [UnknownPathException, UnknownException, TypeError])
+async def test_optional_path_fallback(error):
+    """Keep available metrics when one optional path fails."""
     client = AsyncMock()
     client.__aenter__.return_value = client
     client.get_device_info.return_value = SimpleNamespace(
@@ -137,12 +141,12 @@ async def test_optional_path_fallback():
         software_version=None,
     )
     client.get_hosts.return_value = []
-    client.get_values_by_xpaths.side_effect = UnknownPathException()
+    client.get_values_by_xpaths.side_effect = error()
 
     async def get_path(path):
         if "Optical" in path:
             return [{"alias": "OPTICAL0", "status": "UP"}]
-        raise UnknownPathException()
+        raise error()
 
     client.get_value_by_xpath.side_effect = get_path
     with patch.object(api, "SagemcomClient", return_value=client):
@@ -150,3 +154,79 @@ async def test_optional_path_fallback():
     assert data.readings["optical_optical0_link"].value is True
     assert data.readings["connected_devices"].value == 0
     client.logout.assert_awaited_once()
+
+
+async def test_host_list_error_keeps_other_readings():
+    """Keep the other readings when the host list fails with an unlisted error."""
+    client = AsyncMock()
+    client.__aenter__.return_value = client
+    client.get_device_info.return_value = DeviceInfo(up_time=10)
+    client.get_hosts.side_effect = UnknownException()
+    client.get_values_by_xpaths.return_value = {}
+    with patch.object(api, "SagemcomClient", return_value=client):
+        data = await api.fetch_readings("router", "admin", "password", False)
+    assert set(data.readings) == {"uptime"}
+
+
+async def test_backoff_logs_are_private_to_gateway(caplog):
+    """Suppress upstream messages in this task without hiding other tasks' logs."""
+    logger = logging.getLogger("backoff")
+    started = asyncio.Event()
+    finished = asyncio.Event()
+
+    async def other_integration():
+        await started.wait()
+        logger.error("Other integration failure")
+        finished.set()
+
+    async def login():
+        logger.error("Gateway failed at 192.0.2.1")
+        started.set()
+        await finished.wait()
+
+    client = AsyncMock()
+    client.__aenter__.return_value = client
+    client.login.side_effect = login
+    other = asyncio.create_task(other_integration())
+    with patch.object(api, "SagemcomClient", return_value=client):
+        async with api.gateway_session("router", "admin", "password", False):
+            pass
+    await other
+    logger.error("Logging restored")
+    assert "192.0.2.1" not in caplog.text
+    assert "Other integration failure" in caplog.text
+    assert "Logging restored" in caplog.text
+
+
+async def test_read_timeout_does_not_wait_for_logout(monkeypatch):
+    """A cancelled read must close the client without starting another request."""
+    monkeypatch.setattr(api, "TIMEOUT", 0.05)
+    client = AsyncMock()
+    client.__aenter__.return_value = client
+
+    async def slow_read():
+        await asyncio.sleep(10)
+
+    client.get_device_info.side_effect = slow_read
+    with patch.object(api, "SagemcomClient", return_value=client):
+        with pytest.raises(TimeoutError):
+            await asyncio.wait_for(api.fetch_readings("router", "admin", "password", False), 1)
+    client.logout.assert_not_awaited()
+    client.__aexit__.assert_awaited_once()
+
+
+async def test_logout_has_its_own_deadline(monkeypatch):
+    """A stalled logout must not discard an otherwise successful read."""
+    monkeypatch.setattr(api, "LOGOUT_TIMEOUT", 0.02)
+    client = AsyncMock()
+    client.__aenter__.return_value = client
+
+    async def slow_logout():
+        await asyncio.sleep(10)
+
+    client.logout.side_effect = slow_logout
+    with patch.object(api, "SagemcomClient", return_value=client):
+        async with asyncio.timeout(1), api.gateway_session("router", "admin", "password", False):
+            pass
+    client.logout.assert_awaited_once()
+    client.__aexit__.assert_awaited_once()

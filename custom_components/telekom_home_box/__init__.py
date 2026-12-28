@@ -4,9 +4,10 @@ from datetime import timedelta
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_SCAN_INTERVAL
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import device_registry as dr
 
-from .const import DEFAULT_INTERVAL
+from .const import DEFAULT_INTERVAL, DOMAIN
 from .coordinator import HomeBoxCoordinator
 
 PLATFORMS = ["sensor", "binary_sensor"]
@@ -23,6 +24,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: HomeBoxConfigEntry) -> b
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+
+    @callback
+    def update_firmware() -> None:
+        """Show the new version after a gateway firmware update."""
+        registry = dr.async_get(hass)
+        device = registry.async_get_device(identifiers={(DOMAIN, entry.unique_id)})
+        firmware = coordinator.data.firmware
+        if device is not None and firmware and device.sw_version != firmware:
+            registry.async_update_device(device.id, sw_version=firmware)
+
+    entry.async_on_unload(coordinator.async_add_listener(update_firmware))
     return True
 
 
