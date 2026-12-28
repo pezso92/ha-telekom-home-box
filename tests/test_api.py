@@ -30,7 +30,11 @@ def test_mac():
         api.normalize_mac(None)
 
 
-async def test_real_client_read_only_session():
+@pytest.mark.parametrize(
+    ("hosts", "connected"),
+    [([{"PhysAddress": "02:11:22:33:44:66", "Active": True}], 1), (None, None)],
+)
+async def test_real_client_read_only_session(hosts, connected):
     """Use real serialization, authentication selection and response decoding."""
     methods = []
     values = {
@@ -42,7 +46,7 @@ async def test_real_client_read_only_session():
                 "UpTime": 500,
             }
         },
-        "Device/Hosts/Hosts": [{"PhysAddress": "02:11:22:33:44:66", "Active": True}],
+        "Device/Hosts/Hosts": hosts,
         "Device/Optical/Interfaces": [
             {
                 "Alias": "OPTICAL0",
@@ -96,7 +100,10 @@ async def test_real_client_read_only_session():
         host = f"{server.host}:{server.port}"
         data = await api.fetch_readings(host, "admin", "test-password", False)
     assert data.model == "F@ST 5670"
-    assert data.readings["connected_devices"].value == 1
+    if connected is None:
+        assert "connected_devices" not in data.readings
+    else:
+        assert data.readings["connected_devices"].value == connected
     assert data.readings["optical_optical0_signal"].value == -21
     assert data.readings["radios_radio2g4_channel"].value == 6
     assert methods[0] == "logIn"

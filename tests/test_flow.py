@@ -7,6 +7,7 @@ import pytest
 from homeassistant import config_entries, loader
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import area_registry, device_registry, entity_registry, issue_registry
+from sagemcom_api.exceptions import AuthenticationException, LoginRetryErrorException
 
 from custom_components.telekom_home_box.const import DOMAIN
 from custom_components.telekom_home_box.diagnostics import async_get_config_entry_diagnostics
@@ -85,6 +86,7 @@ async def test_user_flow_and_setup(hass):
         assert result["type"] == "create_entry"
         await hass.async_block_till_done()
         assert entry.options["scan_interval"] == 300
+        assert entry.runtime_data.update_interval.total_seconds() == 300
         await hass.config_entries.async_unload(entry.entry_id)
 
 
@@ -105,3 +107,64 @@ async def test_invalid_host_does_not_log_in(hass):
         )
         assert result["errors"] == {"host": "invalid_host"}
         validate.assert_not_awaited()
+
+
+@pytest.fixture
+async def gateway(hass):
+    """Set up an entry and expose the mocked poll."""
+    identity = {"id": "021122334455", "model": "F@ST 5670"}
+    data = GatewayData(build_readings(500, None, [True], {}), "F@ST 5670", "Sagemcom", "test")
+    with (
+        patch(
+            "custom_components.telekom_home_box.config_flow.validate_gateway",
+            new=AsyncMock(return_value=identity),
+        ),
+        patch(
+            "custom_components.telekom_home_box.coordinator.fetch_readings",
+            new=AsyncMock(return_value=data),
+        ) as fetch,
+    ):
+        flow = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
+        result = await hass.config_entries.flow.async_configure(
+            flow["flow_id"],
+            {"host": "192.168.1.1", "username": "admin", "password": "test", "ssl": False},
+        )
+        await hass.async_block_till_done()
+        yield result["result"], fetch
+        await hass.config_entries.async_unload(result["result"].entry_id)
+
+
+async def test_login_lock_recovers_without_reauth(hass, gateway):
+    """Keep polling through a temporary login lock."""
+    entry, fetch = gateway
+    fetch.side_effect = LoginRetryErrorException()
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    assert not entry.runtime_data.last_update_success
+    assert not hass.config_entries.flow.async_progress()
+    assert entry.runtime_data._unsub_refresh is not None
+
+    fetch.side_effect = None
+    await entry.runtime_data.async_refresh()
+    assert entry.runtime_data.last_update_success
+
+
+async def test_reauth_reloads_once(hass, gateway):
+    """Ask for new credentials and log in only once after they change."""
+    entry, fetch = gateway
+    fetch.side_effect = AuthenticationException()
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    (flow,) = hass.config_entries.flow.async_progress()
+    assert flow["step_id"] == "reauth_confirm"
+
+    fetch.side_effect = None
+    fetch.reset_mock()
+    result = await hass.config_entries.flow.async_configure(
+        flow["flow_id"], {"username": "admin", "password": "new"}
+    )
+    await hass.async_block_till_done()
+    assert result["reason"] == "reauth_successful"
+    assert entry.data["password"] == "new"
+    assert entry.state is config_entries.ConfigEntryState.LOADED
+    assert fetch.await_count == 1
