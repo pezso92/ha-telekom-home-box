@@ -1,53 +1,64 @@
 # Telekom Home Box Monitor
 
-[English documentation](README.en.md)
+<img src="custom_components/telekom_home_box/brand/icon.png" width="96" alt="Telekom Home Box Monitor ikon">
 
-Egyéni Home Assistant-integráció a Magyar Telekom Sagemcom F@ST 5670 / 5670 V2 optikai átjárójának helyi, csak olvasási célú felügyeletéhez. Nem hivatalos Telekom- vagy Sagemcom-termék.
+[English guide](README.en.md) · [Legújabb kiadás](https://github.com/pezso92/ha-telekom-home-box/releases/latest)
 
-## Mit jelenít meg?
+Nézd meg a Magyar Telekom Sagemcom F@ST 5670 és 5670 V2 optikai routered adatait közvetlenül a Home Assistantban. Az integráció a helyi hálózaton olvas adatokat, a router beállításait nem módosítja.
 
-Az elérhető mezőkből hoz létre entitásokat. A firmware-től és a hozzáférési jogoktól függően az alábbiak jelenhetnek meg.
+Ez egy közösségi projekt, a Telekom és a Sagemcom nem hivatalos terméke. A valódi eszközökön végzett teljes körű tesztelés még hátravan.
 
-- Üzemidő, újraindítások száma, csatlakozott eszközök száma.
-- Optikai kapcsolat állapota, fogadott jelszint, adóteljesítmény, hőmérséklet, feszültség.
-- Optikai és Ethernet-adatszámlálók, hibaszámlálók, Ethernet-kapcsolatok állapota.
-- Wi-Fi-rádiók állapota és csatornája.
-- Optikai jelminőség, ha az átjáró érvényes alsó és felső küszöböt is közöl.
+## Mit láthatsz a Home Assistantban?
 
-A hiányzó mezőkből nem készül szenzor. Az opcionális diagnosztikai entitások egy része alapból le van tiltva az entitáslistában, ott kapcsolható be.
+A megjelenő érzékelők a router firmware-étől és a hozzáférési jogoktól függenek.
 
-A jelminőség a router által jelentett küszöbökből számolódik. A küszöbön kívüli vagy azzal egyező érték kritikus, a küszöbtől legfeljebb 1 dB-re lévő érték figyelmeztetés, a többi normál. Ez tájékoztató jellegű besorolás. Küszöbök nélkül nincs jelminőség-érzékelő.
+- Üzemidő, újraindítások és csatlakozott eszközök száma
+- Optikai kapcsolat állapota, jelszint, adóteljesítmény, hőmérséklet és feszültség
+- Ethernet-portok állapota, adat- és hibaszámlálói
+- Wi-Fi-rádiók állapota és csatornája
+- Optikai jelminőség, ha a router érvényes küszöbértékeket is közöl
+
+A router által nem közölt adatokhoz nem készül érzékelő. Egyes diagnosztikai érzékelők alapból le vannak tiltva. Ezeket a Home Assistant entitáslistájában kapcsolhatod be.
 
 ## Telepítés HACS-szal
 
-1. A HACS felületén nyisd meg a jobb felső menüt, majd az Egyéni tárolók (Custom repositories) részt.
-2. Add hozzá a https://github.com/pezso92/ha-telekom-home-box címet Integration kategóriával.
-3. Töltsd le a Telekom Home Box Monitor integrációt, majd indítsd újra a Home Assistantot.
-4. A Beállítások → Eszközök és szolgáltatások → Integráció hozzáadása alatt keresd a Telekom Home Box Monitor nevet.
-5. Add meg a router helyi címét, a felhasználónevet és a jelszót. A cím például `192.168.1.1`, szükség esetén porttal. A HTTPS kapcsolót csak akkor jelöld be, ha a router webes felülete HTTPS-t használ és a tanúsítványa ellenőrizhető.
+1. Nyisd meg a **HACS** felületét, majd a jobb felső menüben az **Egyéni tárolók** (Custom repositories) részt.
+2. Add hozzá a [GitHub-tárolót](https://github.com/pezso92/ha-telekom-home-box), és kategóriának válaszd az **Integration** lehetőséget.
+3. Keresd meg a **Telekom Home Box Monitor** integrációt, töltsd le, majd indítsd újra a Home Assistantot.
+4. A **Beállítások → Eszközök és szolgáltatások → Integráció hozzáadása** menüben keresd meg a **Telekom Home Box Monitor** nevet.
+5. Add meg a router helyi IP-címét és a router webes felületéhez tartozó belépési adatokat. Az alapértelmezett cím `192.168.1.1`, a felhasználónév `admin`. Ha nálad eltérnek, írd át őket.
 
-A HACS alapértelmezett katalógusába való felvétel nincs elbírálva. Az egyéni tárolóként történő telepítéshez nincs szükség katalógusba vételre.
+A HTTPS kapcsolót csak akkor használd, ha a router HTTPS-en érhető el, és a tanúsítványa ellenőrizhető. A tároló jelenleg nincs a HACS alapértelmezett katalógusában, ezért kell egyszer egyéni tárolóként hozzáadni.
 
 ## Kézi telepítés
 
-Másold a `custom_components/telekom_home_box` mappát a Home Assistant konfigurációs könyvtárának `custom_components` mappájába. Indítsd újra a Home Assistantot, majd add hozzá az integrációt a felületen.
+Másold a `custom_components/telekom_home_box` mappát a Home Assistant konfigurációs könyvtárának `custom_components` mappájába. Indítsd újra a Home Assistantot, majd add hozzá az integrációt a fenti 4–5. lépés szerint.
 
-## Működés és adatvédelem
+## Jelminőség és irányítópult
 
-Az integráció helyben kommunikál a routerrel, SHA-512 belépést és csak olvasási műveleteket használ. Minden lekérdezés után megkísérli a kijelentkezést. A 5670 egyes firmware-verziói kevés párhuzamos munkamenetet engednek, ezért a router webes felületét zárd be, ha munkamenetkorlátot jelez. Hibás belépés után várj az újrapróbálással.
+A jelminőség a router által jelentett küszöbértékeket használja. A küszöbön vagy azon kívül lévő érték kritikus, a küszöbtől legfeljebb 1 dB-re lévő érték figyelmeztetés, a többi normál. Ez tájékoztató besorolás. Érvényes küszöbértékek nélkül nem készül jelminőség-érzékelő.
 
-Az alapértelmezett lekérdezési időköz 180 másodperc. Az integráció beállításainál 60–3600 másodperc közé állítható. A jelszót a Home Assistant konfigurációs tárhelye tárolja. HTTP esetén a helyi kapcsolat titkosítatlan, ezért megbízható hálózaton használd. A kód nem küld adatot külső szolgáltatásnak, és nem módosít routerbeállításokat.
+Saját irányítópulthoz használhatod a [minta Markdown-kártyát](docs/dashboard.yaml). A mintában szereplő entitásazonosítót cseréld a saját érzékelőd azonosítójára. A kapcsolat állapotát a router jelenti, ez önmagában nem igazolja az internet elérhetőségét.
 
-A kapcsolat állapotát a router jelenti, ez önmagában nem igazolja az internet elérhetőségét. A Home Assistantban létrehozhatsz saját irányítópultot az érzékelőkből. Egy egyszerű példa a `docs/dashboard.yaml` fájlban található.
+## Ha nem sikerül a csatlakozás
 
-## Tesztelési állapot
+- Ellenőrizd a router helyi címét és a belépési adatokat. A Home Assistantnak el kell érnie a routert.
+- Ha a munkamenetek száma elérte a korlátot, zárd be a router webes felületét, és várj az újrapróbálással.
+- Sikertelen belépés vagy ideiglenes zárolás után ne próbálkozz gyorsan egymás után.
+- Ha továbbra sem működik, [nyiss hibajegyet](https://github.com/pezso92/ha-telekom-home-box/issues). Írd meg a modellt, a firmware verzióját és a hibaüzenetet. Jelszót, sorozatszámot, MAC- vagy IP-címet és teljes routerválaszt ne ossz meg.
 
-A Python API dokumentációja a Magyar Telekom 5670-et SHA-512 móddal jelöli. A helyi tesztek szimulált XMO-válaszokkal ellenőrzik a kliens működését. Valódi 5670-en és 5670 V2-n végzett végponttól végpontig tartó teszt még szükséges. A firmware-ek eltérhetnek, különösen az optikai mérőszámok tekintetében.
+## Adatvédelem és működés
 
-Hibajelentésnél add meg a modellt, a firmware verzióját és a hibát. Jelszót, sorozatszámot, MAC- vagy IP-címet, teljes routerválaszt ne tegyél nyilvánossá.
+Az integráció SHA-512 belépést és csak olvasási kéréseket használ, majd minden lekérdezés után megpróbál kijelentkezni. A belépési adatokat a Home Assistant konfigurációs tárhelye tárolja. HTTP esetén a helyi kapcsolat titkosítatlan, ezért megbízható hálózaton használd. Az integráció nem küld adatot külső szolgáltatásnak.
 
-## Fejlesztés
+Az alapértelmezett frissítési idő 180 másodperc. Az integráció beállításaiban 60–3600 másodperc közé állíthatod.
 
-Python 3.13 és Home Assistant 2025.12.5 a tesztelési alap. Telepítsd a `homeassistant==2025.12.5`, `sagemcom_api==1.7.0`, `pytest`, `pytest-asyncio` és `ruff` csomagokat, majd futtasd a `python -m pytest -q` és `ruff check custom_components tests` parancsokat.
+Az integráció saját ikont is tartalmaz. A helyi márkaképek megjelenítését a Home Assistant 2026.3-as és újabb verziói támogatják. A részleteket a [Home Assistant útmutatója](https://contributors.home-assistant.io/blog/2026/02/24/brands-proxy-api/) ismerteti.
 
-A megvalósítás a [python-sagemcom-api](https://github.com/iMicknl/python-sagemcom-api) kliensre épül. Az optikai mezők értelmezéséhez a [sagemcom_fast_exporter](https://github.com/hairyhenderson/sagemcom_fast_exporter) nyilvános forrása szolgált támpontként. A projekt MIT licencű.
+## Tesztelés és fejlesztés
+
+A kliens működését szimulált XMO-válaszokkal teszteltük. Az alapul szolgáló Python-kliens a Magyar Telekom 5670-et SHA-512 móddal jelöli. A valódi 5670 és 5670 V2 eszközök teljes körű ellenőrzése még szükséges, különösen az optikai adatok esetén.
+
+A teszteléshez Python 3.13, `homeassistant==2025.12.5`, `sagemcom_api==1.7.0`, `pytest`, `pytest-asyncio` és `ruff` szükséges. Futtasd a `python -m pytest -q` és `ruff check custom_components tests` parancsokat.
+
+A projekt a [python-sagemcom-api](https://github.com/iMicknl/python-sagemcom-api) kliensre épül. Az optikai mezők értelmezéséhez a [sagemcom_fast_exporter](https://github.com/hairyhenderson/sagemcom_fast_exporter) forrása szolgált támpontként. A projekt [MIT licencű](LICENSE).

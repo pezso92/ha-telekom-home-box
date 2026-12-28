@@ -2,31 +2,31 @@
   "config": {
     "step": {
       "user": {
-        "title": "Telekom Home Box",
-        "description": "Enter the local gateway address and admin credentials. SHA-512 is used for login.",
+        "title": "Telekom Home Box Monitor",
+        "description": "Enter the router's local address and web interface credentials. The integration only reads router data.",
         "data": {
-          "host": "Host or host:port",
-          "username": "Username",
-          "password": "Password",
-          "ssl": "Use HTTPS"
+          "host": "Router IP address or hostname (optional port)",
+          "username": "Router username",
+          "password": "Router password",
+          "ssl": "Use HTTPS (with a verifiable certificate)"
         }
       },
       "reauth_confirm": {
-        "title": "Reauthenticate",
-        "description": "Enter the credentials for this gateway.",
+        "title": "Update router credentials",
+        "description": "Enter the credentials used for the router's web interface.",
         "data": {
-          "username": "Username",
-          "password": "Password"
+          "username": "Router username",
+          "password": "Router password"
         }
       }
     },
     "error": {
       "invalid_host": "Enter a hostname or IP address, optionally with a port.",
       "invalid_auth": "The gateway rejected the credentials.",
-      "cannot_connect": "Unable to connect to the gateway.",
+      "cannot_connect": "The router is unreachable. Check its address and local network connection.",
       "login_timeout": "Login timed out. Check the address and credentials, then wait before retrying.",
-      "login_locked": "Login is temporarily locked. Wait before retrying.",
-      "session_busy": "The gateway has reached its session limit. Close its web interface and wait.",
+      "login_locked": "The router has temporarily locked login. Wait before trying again.",
+      "session_busy": "The router has reached its session limit. Close its web interface and wait before trying again.",
       "unsupported": "The gateway did not return a supported response.",
       "wrong_device": "The address now points to a different gateway."
     },
@@ -38,7 +38,7 @@
   "options": {
     "step": {
       "init": {
-        "title": "Polling settings",
+        "title": "Update settings",
         "data": {
           "scan_interval": "Update interval (seconds)"
         }

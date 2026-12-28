@@ -2,31 +2,31 @@
   "config": {
     "step": {
       "user": {
-        "title": "Telekom Home Box",
-        "description": "Add meg a helyi átjáró címét és a rendszergazdai belépési adatokat. A belépés SHA-512 módszerrel történik.",
+        "title": "Telekom Home Box Monitor",
+        "description": "Add meg a router helyi címét és a webes felület belépési adatait. Az integráció csak olvassa a router adatait.",
         "data": {
-          "host": "Gépnév vagy IP-cím, opcionálisan porttal",
-          "username": "Felhasználónév",
-          "password": "Jelszó",
-          "ssl": "HTTPS használata"
+          "host": "Router IP-címe vagy gépneve (szükség esetén porttal)",
+          "username": "Router felhasználóneve",
+          "password": "Router jelszava",
+          "ssl": "HTTPS használata (ellenőrizhető tanúsítvánnyal)"
         }
       },
       "reauth_confirm": {
-        "title": "Újrahitelesítés",
-        "description": "Add meg az átjáró belépési adatait.",
+        "title": "Router belépési adatainak frissítése",
+        "description": "Add meg a router webes felületéhez tartozó belépési adatokat.",
         "data": {
-          "username": "Felhasználónév",
-          "password": "Jelszó"
+          "username": "Router felhasználóneve",
+          "password": "Router jelszava"
         }
       }
     },
     "error": {
       "invalid_host": "Adj meg gépnevet vagy IP-címet, szükség esetén porttal.",
       "invalid_auth": "Az átjáró elutasította a belépési adatokat.",
-      "cannot_connect": "Az átjáró nem érhető el.",
+      "cannot_connect": "A router nem érhető el. Ellenőrizd a címet és a helyi hálózati kapcsolatot.",
       "login_timeout": "A belépés időtúllépéssel leállt. Ellenőrizd a címet és a belépési adatokat, majd várj az újrapróbálással.",
-      "login_locked": "A belépés átmenetileg zárolva van. Várj az újrapróbálással.",
-      "session_busy": "Az átjáró elérte a munkamenetek számának korlátját. Zárd be a webes felületét, és várj.",
+      "login_locked": "A router átmenetileg zárolta a belépést. Várj az újrapróbálással.",
+      "session_busy": "A router elérte a megnyitott munkamenetek korlátját. Zárd be a webes felületét, majd várj az újrapróbálással.",
       "unsupported": "Az átjáró nem támogatott választ adott.",
       "wrong_device": "A cím most egy másik átjáróra mutat."
     },
@@ -38,7 +38,7 @@
   "options": {
     "step": {
       "init": {
-        "title": "Lekérdezési beállítások",
+        "title": "Frissítési beállítások",
         "data": {
           "scan_interval": "Frissítési időköz (másodperc)"
         }
