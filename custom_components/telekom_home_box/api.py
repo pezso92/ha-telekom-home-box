@@ -26,7 +26,7 @@ from sagemcom_api.exceptions import (
     UnsupportedHostException,
 )
 
-from .metrics import GatewayData, build_readings
+from .metrics import GatewayData, Reading, build_readings, connected_hosts
 
 _LOGGER = logging.getLogger(__name__)
 TIMEOUT = 60
@@ -239,9 +239,11 @@ async def fetch_readings(host: str, username: str, password: str, ssl: bool) -> 
         async with gateway_session(host, username, password, ssl) as client:
             info = await client.get_device_info()
             hosts = None
+            host_details = None
             try:
                 devices = await client.get_hosts()
                 hosts = [device.active for device in devices]
+                host_details = connected_hosts(devices)
             except UNAVAILABLE_PATH:
                 _LOGGER.debug("Gateway does not expose the host list")
             try:
@@ -257,11 +259,18 @@ async def fetch_readings(host: str, username: str, password: str, ssl: bool) -> 
                         groups[key] = await client.get_value_by_xpath(path)
                     except UNAVAILABLE_PATH:
                         _LOGGER.debug("Gateway does not expose the %s interface path", key)
+            readings = build_readings(info.up_time, info.reboot_count, hosts, groups)
+            if host_details is not None:
+                readings["connected_devices_details"] = Reading(
+                    "connected_devices_details", "connected_devices_details", len(host_details),
+                    enabled=False,
+                )
             result = GatewayData(
-                build_readings(info.up_time, info.reboot_count, hosts, groups),
+                readings,
                 info.model_name or info.model_number or "Sagemcom F@ST",
                 info.manufacturer or "Sagemcom",
                 info.software_version,
+                hosts=host_details,
             )
     except GatewayLogoutUnconfirmed:
         if result is None:

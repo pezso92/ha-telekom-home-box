@@ -303,6 +303,68 @@ async def test_unconfirmed_login_cools_down(hass, gateway):
     fetch.assert_not_awaited()
 
 
+async def test_connected_details_are_opt_in_and_not_recorded(hass, gateway):
+    """Keep host names off the default entity and out of recorder attributes."""
+    from custom_components.telekom_home_box.metrics import ConnectedHost, Reading
+    from custom_components.telekom_home_box.sensor import HomeBoxSensor
+
+    entry, fetch = gateway
+    reading = Reading(
+        "connected_devices_details", "connected_devices_details", 1, enabled=False
+    )
+    fetch.return_value = replace(
+        fetch.return_value,
+        readings={**fetch.return_value.readings, reading.key: reading},
+        hosts=(ConnectedHost("Laptop", "Ethernet"),),
+    )
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    registry = entity_registry.async_get(hass)
+    entity_id = registry.async_get_entity_id(
+        "sensor", DOMAIN, f"{entry.unique_id}_connected_devices_details"
+    )
+    assert entity_id is not None
+    assert registry.async_get(entity_id).disabled_by is not None
+    assert hass.states.get(entity_id) is None
+    sensor = HomeBoxSensor(entry, entry.runtime_data, reading)
+    assert sensor.extra_state_attributes == {
+        "devices": [{"name": "Laptop", "connection": "Ethernet"}],
+        "devices_truncated": False,
+    }
+    assert "devices" in sensor._unrecorded_attributes
+    import yaml
+    from homeassistant.helpers.template import Template
+
+    registry.async_update_entity(entity_id, disabled_by=None)
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.get(entity_id).attributes["devices"][0]["name"] == "Laptop"
+    card = yaml.safe_load(
+        (Path(__file__).resolve().parents[1] / "docs" / "dashboard.yaml").read_text()
+    )
+    details = next(c for c in card["cards"] if c.get("title") == "Csatlakozott eszközök")
+    rendered = Template(details["content"], hass).async_render(parse_result=False)
+    assert "Laptop" in rendered and "Ethernet" in rendered
+
+
+async def test_dashboard_templates_render(hass, gateway):
+    """Render the bundled card templates with Home Assistant's template engine."""
+    import yaml
+    from homeassistant.helpers.template import Template
+
+    card = yaml.safe_load(
+        (Path(__file__).resolve().parents[1] / "docs" / "dashboard.yaml").read_text()
+    )
+
+    def render(item):
+        if "content" in item:
+            Template(item["content"], hass).async_render(parse_result=False)
+        for child in item.get("cards", []):
+            render(child)
+
+    render(card)
+
+
 async def test_connection_failure_after_cooldown_clears_issue(hass, gateway):
     """A different retry failure must not leave the busy warning behind."""
     from homeassistant.helpers.update_coordinator import UpdateFailed

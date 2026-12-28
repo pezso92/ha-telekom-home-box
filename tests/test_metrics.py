@@ -1,17 +1,45 @@
 """Tests for gateway reading normalization."""
 
 import math
+from types import SimpleNamespace
 
 import pytest
 
 from custom_components.telekom_home_box.metrics import (
     build_readings,
+    connected_hosts,
     counter,
     internet_connection,
     link_state,
     number,
     optical_quality,
 )
+
+
+def test_connected_hosts_only_expose_display_fields():
+    """Keep active display names and connection types without addresses."""
+    devices = [
+        SimpleNamespace(
+            active=True, user_friendly_name="Laptop", interface_type="Ethernet",
+            phys_address="02:11:22:33:44:55", ip_address="192.0.2.1",
+        ),
+        SimpleNamespace(active=False, host_name="Offline"),
+        SimpleNamespace(active=True, host_name="192.0.2.2", alias="02:11:22:33:44:55"),
+        SimpleNamespace(active=True, host_name="Phone\nHome", interface_type="Wi-Fi"),
+    ]
+    hosts = connected_hosts(devices)
+    assert [(h.name, h.connection) for h in hosts] == [
+        (None, None), ("Laptop", "Ethernet"), ("PhoneHome", "Wi-Fi")
+    ]
+    assert "192.0.2" not in repr(hosts)
+    assert "02:11:22:33:44:55" not in repr(hosts)
+
+
+def test_unknown_host_activity_is_not_reported_as_empty():
+    """Do not show an incomplete list as a complete one."""
+    assert connected_hosts(None) is None
+    assert connected_hosts([SimpleNamespace(active=None)]) is None
+    assert connected_hosts([]) == ()
 
 
 @pytest.mark.parametrize("value", [None, True, "", "nan", "inf", math.inf, {}, "bad"])

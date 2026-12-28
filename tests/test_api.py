@@ -35,7 +35,8 @@ def test_mac():
 
 @pytest.mark.parametrize(
     ("hosts", "connected"),
-    [([{"PhysAddress": "02:11:22:33:44:66", "Active": True}], 1), (None, None)],
+    [([{"PhysAddress": "02:11:22:33:44:66", "Active": True,
+        "UserFriendlyName": "Laptop", "InterfaceType": "Ethernet"}], 1), (None, None)],
 )
 async def test_real_client_read_only_session(hosts, connected):
     """Use real serialization, authentication selection and response decoding."""
@@ -116,6 +117,10 @@ async def test_real_client_read_only_session(hosts, connected):
         assert "connected_devices" not in data.readings
     else:
         assert data.readings["connected_devices"].value == connected
+        assert data.hosts[0].name == "Laptop"
+        assert data.hosts[0].connection == "Ethernet"
+        assert not data.readings["connected_devices_details"].enabled
+        assert "02:11:22:33:44:66" not in repr(data.hosts)
     assert data.readings["optical_optical0_signal"].value == -21
     assert data.readings["internet_connection"].value == "primary"
     assert data.readings["internet_received"].value == 9000

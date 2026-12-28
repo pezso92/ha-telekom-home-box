@@ -15,6 +15,7 @@ Available sensors depend on the gateway firmware and account permissions.
 - Active WAN interface: primary, mobile backup or both down. The gateway reports this state, which does not establish internet reachability. If both are up, the sensor shows primary.
 - Internet traffic in total and for the current day
 - Uptime, restart count and connected-device count
+- Optional active-device list with names and connection types reported by the gateway
 - Optical link state, received signal, transmit power, temperature, voltage and laser current
 - Ethernet port state, traffic and error counters
 - Wi-Fi radio state and channels
@@ -51,7 +52,9 @@ In **Devices & services**, open the Telekom Home Box Monitor menu and select **R
 
 Signal quality uses the thresholds reported by the gateway. A value at or beyond either threshold is critical, a value within 1 dB of a threshold is a warning, and other values are normal. This is an informational classification. No quality sensor is created without valid thresholds.
 
-You can use the [example Markdown card](docs/dashboard.yaml) in your dashboard. Replace the example entity ID with your own sensor's ID. The gateway reports link state, which alone does not establish internet reachability.
+Add the [compact example card](docs/dashboard.yaml) as a manual card using the complete YAML. It discovers enabled entities automatically. The gateway reports link state, which alone does not establish internet reachability.
+
+To see device names, enable **Connected device details** on the integration's device page. It is disabled by default. The list includes active devices when activity is reported. Names and connection types depend on the firmware. The sensor does not expose separate IP or MAC address fields. Names are visible in current HA state, and the `devices` attribute is excluded from Recorder. Other HA users and integrations listening to state changes may access the current list.
 
 ## Using the router web interface
 
