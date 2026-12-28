@@ -22,15 +22,22 @@ Available sensors depend on the gateway firmware and account permissions.
 
 No sensor is created for missing data. Some diagnostic sensors are disabled by default and can be enabled in the Home Assistant entity list.
 
-## Install with HACS
+<!-- ha-marketplace:exclude-start -->
+## Install from the Marketplace
 
-1. Open **HACS**, then open **Custom repositories** from the top-right menu.
-2. Add the [GitHub repository](https://github.com/pezso92/ha-telekom-home-box) and select **Integration** as the category.
-3. Find **Telekom Home Box Monitor**, download it and restart Home Assistant.
-4. Go to **Settings → Devices & services → Add integration** and search for **Telekom Home Box Monitor**.
-5. Enter the gateway's local IP address and the credentials used for its web interface. The defaults are `192.168.1.1` and `admin`. Change them if your setup differs.
+Home Assistant 2026.11 and newer use the **Marketplace** for community integrations. Existing HACS installations and custom repositories migrate automatically.
 
-Enable HTTPS only if the gateway supports it with a verifiable certificate. The repository is not in the default HACS catalog, so you need to add it as a custom repository once.
+1. Open **Settings → Marketplace**.
+2. If **Telekom Home Box Monitor** is in the catalog, open it. Until the repository is listed, use **Add from link** in the top-right menu and enter the [GitHub repository](https://github.com/pezso92/ha-telekom-home-box). Select **Add**, and choose **Integration** if asked for a type.
+3. Open the repository page and select **Install**. If Home Assistant requests a restart, use the repair notification to restart it.
+4. The setup flow normally opens after installation. If you closed it, go to **Settings → Devices & services → Add integration** and search for **Telekom Home Box Monitor**.
+5. Enter the gateway's local address and web-interface credentials. The defaults are `192.168.1.1` and `admin`. Change them if your setup differs.
+
+On Home Assistant versions before 2026.11, add the same GitHub repository under HACS **Custom repositories** as an **Integration**. Download it, restart Home Assistant, then follow steps 4–5.
+
+<!-- ha-marketplace:exclude-end -->
+
+Enable HTTPS only if the gateway supports it with a verifiable certificate.
 
 ## Manual installation
 
@@ -44,7 +51,7 @@ You can use the [example Markdown card](docs/dashboard.yaml) in your dashboard. 
 
 ## Troubleshooting
 
-- Check the local gateway address and login details. Home Assistant must be able to reach the gateway.
+- If the integration is missing after installation, check the Marketplace **Installed** list and search under **Add integration**. If it is still missing, check **Settings → System → Logs** for `telekom_home_box` errors and check your Home Assistant version.\n- Check the local gateway address and login details. Home Assistant must be able to reach the gateway.
 - The 5670 allows only one login at a time. While you are logged in to its web interface, the sensors can be unavailable. Log out when you are done. Without a logout, the gateway ends the session after about 5 minutes.
 - If the web interface reports that it is busy, wait a few seconds or temporarily disable the integration.
 - After a failed login or temporary lock, avoid repeated quick attempts.
