@@ -145,6 +145,7 @@ class HomeBoxCoordinator(DataUpdateCoordinator[GatewayData]):
             self.cooldown_until = None
             self._cooldown_has_data = False
             self.update_interval = self._poll_interval
+            clear_access_issues(self.hass, self.entry.entry_id)
         try:
             async with self._access_lock:
                 if self.paused:

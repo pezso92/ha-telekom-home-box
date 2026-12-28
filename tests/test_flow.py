@@ -303,6 +303,51 @@ async def test_unconfirmed_login_cools_down(hass, gateway):
     fetch.assert_not_awaited()
 
 
+async def test_connection_failure_after_cooldown_clears_issue(hass, gateway):
+    """A different retry failure must not leave the busy warning behind."""
+    from homeassistant.helpers.update_coordinator import UpdateFailed
+
+    from custom_components.telekom_home_box.api import GatewayLoginUnconfirmed
+
+    entry, fetch = gateway
+    coordinator = entry.runtime_data
+    fetch.side_effect = GatewayLoginUnconfirmed()
+    await coordinator.async_refresh()
+    issues = issue_registry.async_get(hass)
+    issue_id = f"{entry.entry_id}_access_cooldown"
+    assert issues.async_get_issue(DOMAIN, issue_id) is not None
+    coordinator.cooldown_until = hass.loop.time() - 1
+    fetch.side_effect = ConnectionError()
+    await coordinator.async_refresh()
+    assert coordinator.cooldown_until is None
+    assert issues.async_get_issue(DOMAIN, issue_id) is None
+    assert not coordinator.last_update_success
+    assert isinstance(coordinator.last_exception, UpdateFailed)
+    assert coordinator.update_interval == coordinator._poll_interval
+
+
+async def test_unreachable_gateway_at_startup_retries_setup(hass):
+    """An unreachable gateway should use HA's setup retry mechanism."""
+    with (
+        patch(
+            "custom_components.telekom_home_box.config_flow.validate_gateway",
+            new=AsyncMock(return_value={"id": "021122334455", "model": "F@ST 5670"}),
+        ),
+        patch(
+            "custom_components.telekom_home_box.coordinator.fetch_readings",
+            new=AsyncMock(side_effect=ConnectionError()),
+        ),
+    ):
+        flow = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
+        result = await hass.config_entries.flow.async_configure(
+            flow["flow_id"],
+            {"host": "192.168.1.1", "username": "admin", "password": "test", "ssl": False},
+        )
+        await hass.async_block_till_done()
+        entry = result["result"]
+        assert entry.state is config_entries.ConfigEntryState.SETUP_RETRY
+
+
 async def test_pause_waits_for_active_poll(hass, gateway):
     """Do not finish pausing while a session is still in use."""
     import asyncio

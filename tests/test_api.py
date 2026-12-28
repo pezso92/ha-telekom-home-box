@@ -369,6 +369,31 @@ async def test_lost_login_reply_is_not_resent():
     assert methods == ["logIn"]
 
 
+async def test_refused_connection_is_not_an_unconfirmed_login():
+    """A refused TCP connection cannot have created a router session."""
+    import socket
+
+    from sagemcom_api.client import SagemcomClient
+
+    from custom_components.telekom_home_box.config_flow import _validate
+
+    # Skip upstream connection retries while exercising its exception wrapping.
+    post_once = SagemcomClient._SagemcomClient__post_once.__wrapped__
+    with (
+        socket.socket() as sock,
+        patch.object(SagemcomClient, "_SagemcomClient__post_once", post_once),
+    ):
+        sock.bind(("127.0.0.1", 0))
+        host = f"127.0.0.1:{sock.getsockname()[1]}"
+        with pytest.raises(ConnectionError):
+            await api.fetch_readings(host, "admin", "test", False)
+        identity, error = await _validate(
+            {"host": host, "username": "admin", "password": "test", "ssl": False}
+        )
+    assert identity is None
+    assert error == "cannot_connect"
+
+
 async def test_unconfirmed_logout_keeps_readings():
     """A failed logout must not discard the data already read."""
     client = AsyncMock()

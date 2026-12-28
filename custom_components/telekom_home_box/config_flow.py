@@ -52,7 +52,9 @@ async def _validate(data: dict[str, Any]) -> tuple[dict[str, Any] | None, str | 
         return None, "session_busy"
     except LoginTimeoutException:
         return None, "login_timeout"
-    except (GatewayLoginUnconfirmed, GatewayLogoutUnconfirmed, GatewaySessionInterrupted):
+    except GatewayLoginUnconfirmed:
+        return None, "login_timeout"
+    except (GatewayLogoutUnconfirmed, GatewaySessionInterrupted):
         return None, "session_interrupted"
     except (LoginConnectionException, ClientError, TimeoutError, ConnectionError, OSError):
         return None, "cannot_connect"

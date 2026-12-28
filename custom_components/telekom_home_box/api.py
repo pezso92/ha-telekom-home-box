@@ -11,6 +11,7 @@ from typing import Any
 from urllib.parse import urlsplit
 from weakref import WeakValueDictionary
 
+from aiohttp import ClientConnectorError
 from sagemcom_api.client import SagemcomClient
 from sagemcom_api.enums import ApiMode, EncryptionMethod
 from sagemcom_api.exceptions import (
@@ -180,6 +181,13 @@ async def _gateway_session(
                         LoginConnectionException,
                         LoginTimeoutException,
                     ) as exc:
+                        # The client wraps connection failures. If no connection
+                        # opened, the router could not have received the login.
+                        cause = exc
+                        while cause is not None:
+                            if isinstance(cause, ClientConnectorError):
+                                raise
+                            cause = cause.__cause__
                         raise GatewayLoginUnconfirmed from exc
                     logged_in = True
                     yield client
