@@ -43,7 +43,8 @@
     "abort": {
       "already_configured": "This gateway is already configured.",
       "reauth_successful": "Reauthentication succeeded.",
-      "unique_id_mismatch": "The address points to a different gateway. Add it as a new integration instead."
+      "unique_id_mismatch": "The address points to a different gateway. Add it as a new integration instead.",
+      "reconfigure_successful": "The connection settings were updated."
     }
   },
   "options": {

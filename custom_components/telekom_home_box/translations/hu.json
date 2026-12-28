@@ -43,7 +43,8 @@
     "abort": {
       "already_configured": "Ez az átjáró már be van állítva.",
       "reauth_successful": "Az újrahitelesítés sikerült.",
-      "unique_id_mismatch": "A cím egy másik átjáróra mutat. Add hozzá új integrációként."
+      "unique_id_mismatch": "A cím egy másik átjáróra mutat. Add hozzá új integrációként.",
+      "reconfigure_successful": "A kapcsolati adatok frissültek."
     }
   },
   "options": {
