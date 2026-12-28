@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.6
+
+- Add a WAN interface status sensor based on IP_DATA and IP_BACKUP. Unknown states remain unavailable.
+- Add total and daily received and sent Internet traffic counters when reported by the gateway.
+- Add an optional laser bias current diagnostic sensor, disabled by default.
+- Document the single-session limit and polling considerations. WAN interface status does not verify Internet reachability.
+
+Real-device testing of mobile backup transitions and laser current units is still welcome.
+
 ## 0.1.5
 
 - Attempt to release the gateway session after interrupted or timed-out polls.
