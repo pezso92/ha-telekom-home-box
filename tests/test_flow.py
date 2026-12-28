@@ -7,7 +7,13 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from homeassistant import config_entries, loader
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import area_registry, device_registry, entity_registry, issue_registry
+from homeassistant.helpers import (
+    area_registry,
+    device_registry,
+    entity_registry,
+    frame,
+    issue_registry,
+)
 from sagemcom_api.exceptions import AuthenticationException, LoginRetryErrorException
 
 from custom_components.telekom_home_box.const import DOMAIN
@@ -16,22 +22,30 @@ from custom_components.telekom_home_box.metrics import GatewayData, build_readin
 
 
 @pytest.fixture
-async def hass(tmp_path):
+async def hass(tmp_path, caplog):
     """Load the custom integration into an isolated Home Assistant instance."""
     component_dir = tmp_path / "custom_components"
     component_dir.mkdir()
     source = Path(__file__).resolve().parents[1] / "custom_components" / DOMAIN
     (component_dir / DOMAIN).symlink_to(source, target_is_directory=True)
     instance = HomeAssistant(str(tmp_path))
+    frame.async_setup(instance)
     loader.async_setup(instance)
+    instance.config_entries = config_entries.ConfigEntries(instance, {})
+    # Newer Home Assistant versions create the device registry in a separate step.
+    if setup_device_registry := getattr(device_registry, "async_setup", None):
+        setup_device_registry(instance)
+    # The registries read the config entries while loading.
+    await instance.config_entries.async_initialize()
     await area_registry.async_load(instance)
     await device_registry.async_load(instance)
     await entity_registry.async_load(instance)
     await issue_registry.async_load(instance)
-    instance.config_entries = config_entries.ConfigEntries(instance, {})
-    await instance.config_entries.async_initialize()
     yield instance
     await instance.async_stop(force=True)
+    # Home Assistant logs each deprecated call once, in whichever test makes it first.
+    reports = [record.getMessage() for record in caplog.get_records("call")]
+    assert not [report for report in reports if "Detected that custom integration" in report]
 
 
 async def test_user_flow_and_setup(hass):
@@ -192,7 +206,9 @@ async def test_firmware_update_refreshes_device(hass, gateway):
     entry, fetch = gateway
     fetch.return_value = replace(fetch.return_value, firmware="new")
     await entry.runtime_data.async_refresh()
-    device = device_registry.async_get(hass).async_get_device({(DOMAIN, entry.unique_id)})
+    (device,) = device_registry.async_entries_for_config_entry(
+        device_registry.async_get(hass), entry.entry_id
+    )
     assert device.sw_version == "new"
 
 
