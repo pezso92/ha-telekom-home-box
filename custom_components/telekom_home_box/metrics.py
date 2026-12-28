@@ -30,6 +30,7 @@ class GatewayData:
     model: str
     manufacturer: str
     firmware: str | None
+    logout_confirmed: bool = True
 
 
 def number(value: Any) -> float | None:

@@ -61,7 +61,7 @@ Some 5670 firmware versions allow only one session. A web login can interrupt a 
 2. Log in to the router web interface.
 3. Log out of the router, then turn the pause switch off.
 
-The pause survives a restart. If the gateway invalidates the HA session reports that it is busy, or logout cannot be confirmed, the integration pauses access. Readings are unavailable while paused. Pause manually before logging in, since the router may not expose an active session in advance.
+A manual pause survives a restart. If the gateway invalidates the HA session, access stays paused and a Repairs issue is raised. A busy gateway, login lock, or unconfirmed login or logout delays the next attempt for 10 minutes. Readings are retained if only logout was unconfirmed. The delay is cleared on restart. Pause manually before logging in, since the router may not expose an active session in advance.
 
 ## Troubleshooting
 

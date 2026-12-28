@@ -281,7 +281,7 @@ async def test_failed_login_does_not_log_out():
 
 
 async def test_logout_has_its_own_deadline(monkeypatch):
-    """A stalled logout must stop further access until explicitly resumed."""
+    """A stalled logout is reported without waiting indefinitely."""
     monkeypatch.setattr(api, "LOGOUT_TIMEOUT", 0.02)
     client = AsyncMock()
     client.__aenter__.return_value = client
@@ -291,7 +291,7 @@ async def test_logout_has_its_own_deadline(monkeypatch):
 
     client.logout.side_effect = slow_logout
     with patch.object(api, "GatewayClient", return_value=client):
-        with pytest.raises(api.GatewaySessionInterrupted):
+        with pytest.raises(api.GatewayLogoutUnconfirmed):
             async with (
                 asyncio.timeout(1),
                 api.gateway_session("router", "admin", "password", False),
@@ -347,3 +347,61 @@ async def test_invalid_session_never_relogs_or_logs_out():
         with pytest.raises(api.GatewaySessionInterrupted):
             await api.fetch_readings(f"{server.host}:{server.port}", "admin", "test", False)
     assert methods == ["logIn", "getValue"]
+
+
+async def test_lost_login_reply_is_not_resent():
+    """A login processed before a dropped reply must not be repeated."""
+    import json
+
+    methods = []
+
+    async def handle(request):
+        payload = json.loads((await request.post())["req"])["request"]
+        methods.append(payload["actions"][0]["method"])
+        request.transport.close()
+        return web.Response()
+
+    app = web.Application()
+    app.router.add_post("/cgi/json-req", handle)
+    async with TestServer(app) as server:
+        with pytest.raises(api.GatewayLoginUnconfirmed):
+            await api.fetch_readings(f"{server.host}:{server.port}", "admin", "test", False)
+    assert methods == ["logIn"]
+
+
+async def test_unconfirmed_logout_keeps_readings():
+    """A failed logout must not discard the data already read."""
+    client = AsyncMock()
+    client.__aenter__.return_value = client
+    client.get_device_info.return_value = DeviceInfo(up_time=123)
+    client.get_hosts.return_value = []
+    client.get_values_by_xpaths.return_value = {}
+    client.logout.side_effect = TimeoutError()
+    with patch.object(api, "GatewayClient", return_value=client):
+        result = await api.fetch_readings("router", "admin", "password", False)
+    assert result.readings["uptime"].value == 123
+    assert not result.logout_confirmed
+
+
+async def test_validation_and_poll_share_session_lock():
+    """A config-flow login waits until a poll has logged out."""
+    client = AsyncMock()
+    client.__aenter__.return_value = client
+    started = asyncio.Event()
+    finish = asyncio.Event()
+
+    async def hold_session():
+        async with api.gateway_session("router", "admin", "password", False):
+            started.set()
+            await finish.wait()
+
+    with patch.object(api, "GatewayClient", return_value=client):
+        first = asyncio.create_task(hold_session())
+        await started.wait()
+        second = asyncio.create_task(hold_session())
+        await asyncio.sleep(0)
+        assert client.login.await_count == 1
+        finish.set()
+        await asyncio.gather(first, second)
+    assert client.login.await_count == 2
+    assert client.logout.await_count == 2

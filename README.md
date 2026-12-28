@@ -61,7 +61,7 @@ Az 5670 egyes firmware-verziói egyszerre csak egy munkamenetet engednek. A webe
 2. Ezután lépj be a router webes felületére.
 3. Ha végeztél, jelentkezz ki a routerből, majd kapcsold ki a szüneteltetést.
 
-A szüneteltetés újraindítás után is megmarad. Ha a router érvényteleníti a HA munkamenetét vagy foglaltságot jelez, illetve ha a kijelentkezés nem igazolható, az integráció szünetelteti a hozzáférést. A mérési entitások addig elérhetetlenek. A webes belépés előtt kézzel szüneteltess, mert a router nem feltétlenül jelzi előre, hogy másik munkamenet aktív.
+A kézi szüneteltetés újraindítás után is megmarad. Ha a router érvényteleníti a HA munkamenetét, az integráció tartósan szüneteltet, és a Javítások oldalon jelzi ezt. Foglaltság, belépési zárolás vagy nem igazolt be- illetve kijelentkezés esetén 10 perc múlva újrapróbálja a lekérdezést. A sikeresen kiolvasott adat megmarad, ha csak a kijelentkezés bizonytalan. A késleltetés újraindításkor megszűnik. A webes belépés előtt kézzel szüneteltess, mert a router nem feltétlenül jelzi előre, hogy másik munkamenet aktív.
 
 ## Ha nem sikerül a csatlakozás
 

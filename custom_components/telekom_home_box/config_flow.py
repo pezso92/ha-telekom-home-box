@@ -24,7 +24,13 @@ from sagemcom_api.exceptions import (
     UnauthorizedException,
 )
 
-from .api import GatewaySessionInterrupted, normalize_host, validate_gateway
+from .api import (
+    GatewayLoginUnconfirmed,
+    GatewayLogoutUnconfirmed,
+    GatewaySessionInterrupted,
+    normalize_host,
+    validate_gateway,
+)
 from .const import DEFAULT_HOST, DEFAULT_INTERVAL, DOMAIN, MAX_INTERVAL, MIN_INTERVAL
 
 PASSWORD_SELECTOR = selector.TextSelector(
@@ -46,7 +52,7 @@ async def _validate(data: dict[str, Any]) -> tuple[dict[str, Any] | None, str | 
         return None, "session_busy"
     except LoginTimeoutException:
         return None, "login_timeout"
-    except GatewaySessionInterrupted:
+    except (GatewayLoginUnconfirmed, GatewayLogoutUnconfirmed, GatewaySessionInterrupted):
         return None, "session_interrupted"
     except (LoginConnectionException, ClientError, TimeoutError, ConnectionError, OSError):
         return None, "cannot_connect"

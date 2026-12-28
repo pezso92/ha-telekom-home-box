@@ -39,7 +39,7 @@
       "session_busy": "The router has reached its session limit. Close its web interface and wait before trying again.",
       "unsupported": "The gateway did not return a supported response.",
       "wrong_device": "The address now points to a different gateway.",
-      "session_interrupted": "The gateway session was interrupted or logout could not be confirmed. Wait before trying again."
+      "session_interrupted": "The gateway session was interrupted, or login or logout could not be confirmed. Wait before trying again."
     },
     "abort": {
       "already_configured": "This gateway is already configured.",
@@ -143,6 +143,21 @@
       "access_pause": {
         "name": "Pause router access"
       }
+    }
+  },
+  "issues": {
+    "access_paused": {
+      "title": "Router access paused: {name}",
+      "description": "The router invalidated the Home Assistant session. Log out of the router web interface, then turn off Pause router access on the device page."
+    },
+    "access_cooldown": {
+      "title": "Router polling delayed: {name}",
+      "description": "The router is busy, login is locked, or login or logout could not be confirmed. The integration will retry automatically after 10 minutes. Pause access before using the web interface."
+    }
+  },
+  "exceptions": {
+    "resume_failed": {
+      "message": "Router access is still paused or delayed. Log out of the web interface and check Repairs."
     }
   }
 }

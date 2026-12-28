@@ -9,7 +9,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.storage import Store
 
 from .const import DEFAULT_INTERVAL, DOMAIN
-from .coordinator import HomeBoxCoordinator
+from .coordinator import HomeBoxCoordinator, clear_access_issues
 
 PLATFORMS = ["sensor", "binary_sensor", "switch"]
 type HomeBoxConfigEntry = ConfigEntry[HomeBoxCoordinator]
@@ -53,3 +53,4 @@ async def async_unload_entry(hass: HomeAssistant, entry: HomeBoxConfigEntry) -> 
 async def async_remove_entry(hass: HomeAssistant, entry: HomeBoxConfigEntry) -> None:
     """Remove the saved access-pause setting when the entry is removed."""
     await Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.access").async_remove()
+    clear_access_issues(hass, entry.entry_id)

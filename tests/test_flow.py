@@ -153,22 +153,30 @@ async def gateway(hass):
         await hass.config_entries.async_unload(result["result"].entry_id)
 
 
-async def test_login_lock_pauses_without_reauth(hass, gateway):
-    """Wait for an explicit resume after a login lock."""
+async def test_login_lock_cools_down_without_reauth(hass, gateway):
+    """Retry after the cooldown rather than stopping indefinitely."""
     entry, fetch = gateway
     fetch.side_effect = LoginRetryErrorException()
     await entry.runtime_data.async_refresh()
     await hass.async_block_till_done()
-    assert entry.runtime_data.paused
+    assert not entry.runtime_data.paused
+    assert entry.runtime_data.cooldown_until is not None
+    assert not entry.runtime_data.readings_available
+    issues = issue_registry.async_get(hass)
+    issue_id = f"{entry.entry_id}_access_cooldown"
+    assert issues.async_get_issue(DOMAIN, issue_id) is not None
     assert not hass.config_entries.flow.async_progress()
 
     fetch.side_effect = None
     fetch.reset_mock()
     await entry.runtime_data.async_refresh()
     fetch.assert_not_awaited()
-    await entry.runtime_data.async_set_paused(False)
+    entry.runtime_data.cooldown_until = hass.loop.time() - 1
+    await entry.runtime_data.async_refresh()
     assert not entry.runtime_data.paused
+    assert entry.runtime_data.cooldown_until is None
     assert entry.runtime_data.last_update_success
+    assert issues.async_get_issue(DOMAIN, issue_id) is None
     fetch.assert_awaited_once()
 
 
@@ -209,9 +217,10 @@ async def test_busy_gateway_loads_pause_switch(hass):
         await hass.async_block_till_done()
         entry = result["result"]
         assert entry.state is config_entries.ConfigEntryState.LOADED
-        assert entry.runtime_data.paused
+        assert not entry.runtime_data.paused
+        assert entry.runtime_data.cooldown_until is not None
         (switch,) = hass.states.async_all("switch")
-        assert switch.state == "on"
+        assert switch.state == "off"
         await entry.runtime_data.async_refresh()
         fetch.assert_awaited_once()
         await hass.config_entries.async_unload(entry.entry_id)
@@ -243,6 +252,52 @@ async def test_interrupted_session_pauses_polling(hass, gateway):
     fetch.side_effect = GatewaySessionInterrupted()
     await entry.runtime_data.async_refresh()
     assert entry.runtime_data.paused
+    assert entry.runtime_data._pause_reason == "interrupted"
+    issues = issue_registry.async_get(hass)
+    issue_id = f"{entry.entry_id}_access_paused"
+    assert issues.async_get_issue(DOMAIN, issue_id) is not None
+    fetch.reset_mock()
+    await entry.runtime_data.async_refresh()
+    fetch.assert_not_awaited()
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.runtime_data.paused
+    assert issues.async_get_issue(DOMAIN, issue_id) is not None
+    fetch.assert_not_awaited()
+    fetch.side_effect = None
+    await entry.runtime_data.async_set_paused(False)
+    assert issues.async_get_issue(DOMAIN, issue_id) is None
+
+
+async def test_unconfirmed_logout_keeps_fresh_data_then_retries(hass, gateway):
+    """Keep the successful reading and delay the next login."""
+    entry, fetch = gateway
+    fresh = replace(fetch.return_value, firmware="new", logout_confirmed=False)
+    fetch.return_value = fresh
+    await entry.runtime_data.async_refresh()
+    assert entry.runtime_data.data == fresh
+    assert entry.runtime_data.readings_available
+    assert entry.runtime_data.cooldown_until is not None
+    fetch.reset_mock()
+    await entry.runtime_data.async_refresh()
+    fetch.assert_not_awaited()
+    fetch.return_value = replace(fresh, logout_confirmed=True)
+    entry.runtime_data.cooldown_until = hass.loop.time() - 1
+    await entry.runtime_data.async_refresh()
+    fetch.assert_awaited_once()
+    assert entry.runtime_data.cooldown_until is None
+    assert entry.runtime_data.data.logout_confirmed
+
+
+async def test_unconfirmed_login_cools_down(hass, gateway):
+    """A lost login reply must not cause another immediate login."""
+    from custom_components.telekom_home_box.api import GatewayLoginUnconfirmed
+
+    entry, fetch = gateway
+    fetch.side_effect = GatewayLoginUnconfirmed()
+    await entry.runtime_data.async_refresh()
+    assert entry.runtime_data.cooldown_until is not None
+    assert not entry.runtime_data.paused
     fetch.reset_mock()
     await entry.runtime_data.async_refresh()
     fetch.assert_not_awaited()

@@ -6,8 +6,10 @@ import re
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, contextmanager
 from contextvars import ContextVar
+from dataclasses import replace
 from typing import Any
 from urllib.parse import urlsplit
+from weakref import WeakValueDictionary
 
 from sagemcom_api.client import SagemcomClient
 from sagemcom_api.enums import ApiMode, EncryptionMethod
@@ -15,6 +17,8 @@ from sagemcom_api.exceptions import (
     AccessRestrictionException,
     BadRequestException,
     InvalidSessionException,
+    LoginConnectionException,
+    LoginTimeoutException,
     UnauthorizedException,
     UnknownException,
     UnknownPathException,
@@ -27,6 +31,7 @@ _LOGGER = logging.getLogger(__name__)
 TIMEOUT = 60
 LOGOUT_TIMEOUT = 5
 _QUIET_BACKOFF: ContextVar[bool] = ContextVar("telekom_quiet_backoff", default=False)
+_GATEWAY_LOCKS: WeakValueDictionary[str, asyncio.Lock] = WeakValueDictionary()
 OPTIONAL_PATHS = {
     "internet": "Device/IP/Interfaces",
     "optical": "Device/Optical/Interfaces",
@@ -48,6 +53,14 @@ class GatewaySessionInterrupted(Exception):
     """The gateway rejected an existing session. Do not log in again."""
 
 
+class GatewayLogoutUnconfirmed(Exception):
+    """The gateway may still hold the session after logout."""
+
+
+class GatewayLoginUnconfirmed(Exception):
+    """The gateway may have accepted a login whose reply was lost."""
+
+
 class GatewayClient(SagemcomClient):
     """Prevent the library's read retries from opening a second login."""
 
@@ -56,7 +69,29 @@ class GatewayClient(SagemcomClient):
         if getattr(self, "_login_attempted", False):
             raise GatewaySessionInterrupted
         self._login_attempted = True
-        return await super().login()
+        self._session_command = True
+        try:
+            return await super().login()
+        finally:
+            self._session_command = False
+
+    async def logout(self):
+        """Do not resend a logout whose reply was lost."""
+        self._session_command = True
+        try:
+            return await super().logout()
+        finally:
+            self._session_command = False
+
+    async def _SagemcomClient__post(self, url, actions, priority):
+        """Use the pinned client's no-resend transport for session commands.
+
+        sagemcom_api 1.7.0 otherwise retries a disconnected POST, including login.
+        The no-resend transport only retries connections that could not be opened.
+        """
+        if getattr(self, "_session_command", False):
+            return await self._SagemcomClient__post_once(url, actions, priority)
+        return await super()._SagemcomClient__post(url, actions, priority)
 
 
 def normalize_host(value: str) -> str:
@@ -111,6 +146,16 @@ def _quiet_gateway_backoff():
 async def gateway_session(
     host: str, username: str, password: str, ssl: bool
 ) -> AsyncIterator[SagemcomClient]:
+    """Serialize polling and configuration validation for the same host."""
+    lock = _GATEWAY_LOCKS.setdefault(host.casefold(), asyncio.Lock())
+    async with lock, _gateway_session(host, username, password, ssl) as client:
+        yield client
+
+
+@asynccontextmanager
+async def _gateway_session(
+    host: str, username: str, password: str, ssl: bool
+) -> AsyncIterator[SagemcomClient]:
     """Open a bounded SHA-512 session and attempt a bounded logout."""
     with _quiet_gateway_backoff():
         async with GatewayClient(
@@ -127,13 +172,25 @@ async def gateway_session(
             completed = False
             try:
                 async with asyncio.timeout(TIMEOUT):
-                    await client.login()
+                    try:
+                        await client.login()
+                    except (
+                        ConnectionError,
+                        TimeoutError,
+                        LoginConnectionException,
+                        LoginTimeoutException,
+                    ) as exc:
+                        raise GatewayLoginUnconfirmed from exc
                     logged_in = True
                     yield client
                     completed = True
             except GatewaySessionInterrupted:
                 # The session is no longer ours. Do not send a logout either.
                 interrupted = True
+                raise
+            except TimeoutError as exc:
+                if not logged_in:
+                    raise GatewayLoginUnconfirmed from exc
                 raise
             except (InvalidSessionException, UnauthorizedException) as exc:
                 if not logged_in:
@@ -152,7 +209,7 @@ async def gateway_session(
                         _LOGGER.debug("Gateway logout failed (%s)", type(exc).__name__)
                         if completed:
                             # A new login could collide with the session left behind.
-                            raise GatewaySessionInterrupted from exc
+                            raise GatewayLogoutUnconfirmed from exc
 
 
 async def validate_gateway(host: str, username: str, password: str, ssl: bool) -> dict[str, Any]:
@@ -169,30 +226,37 @@ async def validate_gateway(host: str, username: str, password: str, ssl: bool) -
 
 async def fetch_readings(host: str, username: str, password: str, ssl: bool) -> GatewayData:
     """Read basic data and supported optional interface paths."""
-    async with gateway_session(host, username, password, ssl) as client:
-        info = await client.get_device_info()
-        hosts = None
-        try:
-            devices = await client.get_hosts()
-            hosts = [device.active for device in devices]
-        except UNAVAILABLE_PATH:
-            _LOGGER.debug("Gateway does not expose the host list")
-        try:
-            groups = await client.get_values_by_xpaths(
-                OPTIONAL_PATHS,
-                ignore_unknown_paths=True,
+    result = None
+    try:
+        async with gateway_session(host, username, password, ssl) as client:
+            info = await client.get_device_info()
+            hosts = None
+            try:
+                devices = await client.get_hosts()
+                hosts = [device.active for device in devices]
+            except UNAVAILABLE_PATH:
+                _LOGGER.debug("Gateway does not expose the host list")
+            try:
+                groups = await client.get_values_by_xpaths(
+                    OPTIONAL_PATHS,
+                    ignore_unknown_paths=True,
+                )
+            except UNAVAILABLE_PATH:
+                # Some firmware rejects a whole batch when one path is restricted.
+                groups = {}
+                for key, path in OPTIONAL_PATHS.items():
+                    try:
+                        groups[key] = await client.get_value_by_xpath(path)
+                    except UNAVAILABLE_PATH:
+                        _LOGGER.debug("Gateway does not expose the %s interface path", key)
+            result = GatewayData(
+                build_readings(info.up_time, info.reboot_count, hosts, groups),
+                info.model_name or info.model_number or "Sagemcom F@ST",
+                info.manufacturer or "Sagemcom",
+                info.software_version,
             )
-        except UNAVAILABLE_PATH:
-            # Some firmware rejects a whole batch when one path is restricted.
-            groups = {}
-            for key, path in OPTIONAL_PATHS.items():
-                try:
-                    groups[key] = await client.get_value_by_xpath(path)
-                except UNAVAILABLE_PATH:
-                    _LOGGER.debug("Gateway does not expose the %s interface path", key)
-        return GatewayData(
-            build_readings(info.up_time, info.reboot_count, hosts, groups),
-            info.model_name or info.model_number or "Sagemcom F@ST",
-            info.manufacturer or "Sagemcom",
-            info.software_version,
-        )
+    except GatewayLogoutUnconfirmed:
+        if result is None:
+            raise
+        return replace(result, logout_confirmed=False)
+    return result

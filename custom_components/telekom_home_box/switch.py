@@ -5,6 +5,7 @@ from typing import Any
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
@@ -51,3 +52,5 @@ class GatewayAccessPause(SwitchEntity):
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Resume polling after the web interface has been closed."""
         await self.coordinator.async_set_paused(False)
+        if self.coordinator.paused or self.coordinator.cooldown_until is not None:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="resume_failed")
