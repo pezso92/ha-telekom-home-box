@@ -95,29 +95,31 @@ async def gateway_session(
 ) -> AsyncIterator[SagemcomClient]:
     """Open a bounded SHA-512 session and attempt a bounded logout."""
     with _quiet_gateway_backoff():
-        async with asyncio.timeout(TIMEOUT) as deadline:
-            async with SagemcomClient(
-                host,
-                username,
-                password,
-                EncryptionMethod.SHA512,
-                ssl=ssl,
-                verify_ssl=True,
-                api_mode=ApiMode.LEGACY,
-            ) as client:
-                await client.login()
-                try:
+        async with SagemcomClient(
+            host,
+            username,
+            password,
+            EncryptionMethod.SHA512,
+            ssl=ssl,
+            verify_ssl=True,
+            api_mode=ApiMode.LEGACY,
+        ) as client:
+            logged_in = False
+            try:
+                async with asyncio.timeout(TIMEOUT):
+                    await client.login()
+                    logged_in = True
                     yield client
-                finally:
-                    task = asyncio.current_task()
-                    # A timeout or external cancellation has already consumed its
-                    # cancellation here. Do not start another network request.
-                    if not deadline.expired() and not (task and task.cancelling()):
-                        try:
-                            async with asyncio.timeout(LOGOUT_TIMEOUT):
-                                await client.logout()
-                        except Exception as exc:  # Cleanup must not hide the original error.
-                            _LOGGER.debug("Gateway logout failed (%s)", type(exc).__name__)
+            finally:
+                # Release the session even after a timeout or cancellation, because the
+                # gateway allows few of them. Logout has its own deadline, outside the one above.
+                if logged_in:
+                    try:
+                        async with asyncio.timeout(LOGOUT_TIMEOUT):
+                            await client.logout()
+                    except Exception as exc:  # Cleanup must not hide the original error.
+                        # Router responses can contain private information. Never log them.
+                        _LOGGER.debug("Gateway logout failed (%s)", type(exc).__name__)
 
 
 async def validate_gateway(host: str, username: str, password: str, ssl: bool) -> dict[str, Any]:

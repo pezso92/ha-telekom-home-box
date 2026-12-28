@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestServer
-from sagemcom_api.exceptions import UnknownException, UnknownPathException
+from sagemcom_api.exceptions import AuthenticationException, UnknownException, UnknownPathException
 from sagemcom_api.models import DeviceInfo
 
 from custom_components.telekom_home_box import api
@@ -198,19 +198,71 @@ async def test_backoff_logs_are_private_to_gateway(caplog):
     assert "Logging restored" in caplog.text
 
 
-async def test_read_timeout_does_not_wait_for_logout(monkeypatch):
-    """A cancelled read must close the client without starting another request."""
-    monkeypatch.setattr(api, "TIMEOUT", 0.05)
+@pytest.mark.parametrize("logout_stalls", [False, True])
+@pytest.mark.parametrize("cancelled", [False, True])
+async def test_interrupted_read_releases_session(monkeypatch, cancelled, logout_stalls):
+    """Log out within a deadline when a read times out or is cancelled."""
+    monkeypatch.setattr(api, "TIMEOUT", 60 if cancelled else 0.05)
+    monkeypatch.setattr(api, "LOGOUT_TIMEOUT", 0.05)
     client = AsyncMock()
     client.__aenter__.return_value = client
+    reading = asyncio.Event()
+    logged_out = False
 
     async def slow_read():
+        reading.set()
         await asyncio.sleep(10)
 
+    async def logout():
+        nonlocal logged_out
+        await asyncio.sleep(10 if logout_stalls else 0)
+        logged_out = True
+
     client.get_device_info.side_effect = slow_read
+    client.logout.side_effect = logout
     with patch.object(api, "SagemcomClient", return_value=client):
-        with pytest.raises(TimeoutError):
-            await asyncio.wait_for(api.fetch_readings("router", "admin", "password", False), 1)
+        task = asyncio.create_task(api.fetch_readings("router", "admin", "password", False))
+        await reading.wait()
+        if cancelled:
+            task.cancel()
+        done, _ = await asyncio.wait({task}, timeout=1)
+    assert done
+    if cancelled:
+        assert task.cancelled()
+    else:
+        assert isinstance(task.exception(), TimeoutError)
+    client.logout.assert_awaited_once()
+    assert logged_out is not logout_stalls
+    client.__aexit__.assert_awaited_once()
+
+
+async def test_late_read_leaves_time_for_logout(monkeypatch):
+    """Finish logout even when the read ends just before the poll deadline."""
+    monkeypatch.setattr(api, "TIMEOUT", 0.2)
+    client = AsyncMock()
+    client.__aenter__.return_value = client
+    logged_out = False
+
+    async def logout():
+        nonlocal logged_out
+        await asyncio.sleep(0.2)
+        logged_out = True
+
+    client.logout.side_effect = logout
+    with patch.object(api, "SagemcomClient", return_value=client):
+        async with api.gateway_session("router", "admin", "password", False):
+            await asyncio.sleep(0.1)
+    assert logged_out
+
+
+async def test_failed_login_does_not_log_out():
+    """There is no session to release when login fails."""
+    client = AsyncMock()
+    client.__aenter__.return_value = client
+    client.login.side_effect = AuthenticationException()
+    with patch.object(api, "SagemcomClient", return_value=client):
+        with pytest.raises(AuthenticationException):
+            await api.fetch_readings("router", "admin", "password", False)
     client.logout.assert_not_awaited()
     client.__aexit__.assert_awaited_once()
 
