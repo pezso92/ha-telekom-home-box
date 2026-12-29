@@ -110,6 +110,27 @@ def test_address_only_hostname_forms_are_hidden():
     assert hosts[0].name is None
 
 
+@pytest.mark.parametrize(
+    ("label", "expected"),
+    [
+        ("ec2-10-0-0-5.local", "ec….local"),
+        ("tv2-192-168-1-20", "tv…"),
+        ("ip-192-168-1-20-3", "ip-…"),
+        ("1.192.168.1.20", None),
+        ("2026-192-168-1-20", None),
+        ("192.168.1.20.5000", None),
+        ("192_168_1_20_4", None),
+        ("999.0.2.42", "999.0.2.42"),
+        ("1-2-3", "1-2-3"),
+        ("Backup 2026-12-29-1", "Backup 2026-12-29-1"),
+    ],
+)
+def test_address_runs_with_adjacent_numbers(label, expected):
+    """Mask the whole numeric run if it contains an IPv4-shaped window."""
+    hosts = connected_hosts([SimpleNamespace(active=True, host_name=label)])
+    assert hosts[0].name == expected
+
+
 def test_non_address_version_numbers_are_preserved():
     """Leave invalid IP candidates and ordinary labels unchanged."""
     hosts = connected_hosts([
