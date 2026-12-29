@@ -78,7 +78,36 @@ def test_display_fields_redact_embedded_ip_addresses(address):
 def test_label_separator_before_ipv6():
     """Mask an address immediately following a colon."""
     hosts = connected_hosts([SimpleNamespace(active=True, host_name="router:2001:db8::42")])
-    assert hosts[0].name == "router:…"
+    assert hosts[0].name == "router…"
+
+
+@pytest.mark.parametrize(
+    ("label", "sensitive"),
+    [
+        ("ip-192-168-1-20", "192-168-1-20"),
+        ("192_168_1_20", "192_168_1_20"),
+        ("192.168.001.020", "192.168.001.020"),
+        ("2001:db8::1.fritz.box", "2001:db8::1"),
+        ("2001:db8::1.dev", "2001:db8::1"),
+        ("mobile:2001:db8:0:1:2:3:4:5", "2001:db8:0:1:2:3:4:5"),
+        ("2001:db8:0:1:2:3:4:5:", "2001:db8:0:1:2:3:4:5"),
+        ("device2001:db8::1", "2001:db8::1"),
+        ("mac:AA:BB:CC:DD:EE:FF", "AA:BB:CC:DD:EE:FF"),
+        ("aabb.ccdd.eeff", "aabb.ccdd.eeff"),
+        ("02-11-22-33-44-55", "02-11-22-33-44-55"),
+    ],
+)
+def test_address_like_host_labels_are_redacted(label, sensitive):
+    """Mask common hostname formats and adjacent punctuation."""
+    hosts = connected_hosts([SimpleNamespace(active=True, host_name=f"host {label}")])
+    assert sensitive.lower() not in hosts[0].name.lower()
+    assert "…" in hosts[0].name
+
+
+def test_address_only_hostname_forms_are_hidden():
+    """Do not present an address-only label as a device name."""
+    hosts = connected_hosts([SimpleNamespace(active=True, host_name="192_168_1_20")])
+    assert hosts[0].name is None
 
 
 def test_non_address_version_numbers_are_preserved():
