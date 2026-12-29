@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.11
+
+- Redact recognizable IP and MAC addresses from interface names and entity identifiers.
+- Prefer safe interface names and prevent fallback names from taking another port's identifier. Use numbered names when no unambiguous safe name is available.
+- Preserve successful individual system readings when a later fallback request times out or loses its connection. Report partial reads in diagnostics.
+
+Numbered interface identifiers can depend on gateway order. Existing registry entries containing addresses may remain. Physical 5670 V2 behavior remains unverified.
+
 ## 0.1.10
 
 - Add experimental memory total, free, used and usage percentage sensors and unitless 1/5/15-minute load averages.
