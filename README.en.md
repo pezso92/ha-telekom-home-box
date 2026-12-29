@@ -77,6 +77,8 @@ A manual pause survives a restart. If the gateway invalidates the HA session, ac
 
 ## Privacy and operation
 
+If an interface name contains a recognizable IP or MAC address, the integration uses a numbered display name and identifier. The number depends on the interface order returned by the gateway. Older registry entries containing addresses may remain in the Home Assistant entity registry.
+
 The integration uses SHA-512 authentication and read-only requests, and attempts to log out after each poll. Home Assistant stores the credentials in its configuration storage. HTTP is unencrypted on the local network, so use a trusted network. The integration does not send data to external services and does not store the gateway's public IP address.
 
 The default update interval is 180 seconds. You can set it to 60–3600 seconds in the integration options. Every poll logs in once, so do not make it shorter than you need.
@@ -90,6 +92,8 @@ When supported by the firmware, memory total, free and used are reported in KiB,
 System readings depend on the 5670 V2 firmware. Temperature data, when available, is currently included only in the downloadable integration diagnostics. Names and status are filtered, and raw router responses are excluded. CPU and temperature readings still need verification on a physical device.
 
 System readings are requested separately with a maximum 15-second timeout. If they do not respond, other sensor readings are preserved. Memory is native KiB, with MiB suggested for Home Assistant display.
+
+When individual fallback reads are needed, values received before a timeout are retained. Diagnostics reports this as `partial`.
 
 ## Testing and development
 
