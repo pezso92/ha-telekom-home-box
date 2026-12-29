@@ -19,8 +19,8 @@ def test_system_measurements_and_defaults():
     assert readings["memory_used"].value == 196608
     assert readings["memory_used"].unit == "KiB"
     assert readings["memory_usage"].value == 75
-    assert not readings["memory_total"].enabled
-    assert not readings["memory_free"].enabled
+    assert readings["memory_total"].enabled
+    assert readings["memory_free"].enabled
     assert readings["load_1"].value == 0.42
     assert readings["load_1"].unit is None
     assert not readings["load_5"].enabled
@@ -54,6 +54,33 @@ def test_cpu_range_and_zero_values():
     readings = build_readings(None, None, None, {"load_1": 0, "cpu_usage": 101})
     assert readings["load_1"].value == 0
     assert "cpu_usage" not in readings
+
+
+def test_wrapped_and_direct_resources():
+    """Support XMO objects as well as scalar leaf values."""
+    groups = {
+        "memory_total": {"memory_status": {"total": "1024", "serial_number": "private"}},
+        "memory_free": {"free": "256"},
+        "load_1": {"process_status": {"load_average": {"load1": "0.5"}}},
+        "load_5": {"load_average": {"load5": "0.4"}},
+        "load_15": {"load15": "0.3"},
+        "cpu_usage": {"process_status": {"cpu_usage": 100}},
+        "temperature_sensors": {
+            "temperature_status": {"temperature_sensors": [
+                {"alias": "CPU", "enable": False, "status": "Disabled", "value": 67,
+                 "last_update": "0001-01-01T00:00:00Z"}
+            ]}
+        },
+    }
+    readings = build_readings(None, None, None, groups)
+    assert readings["memory_used"].value == 768
+    assert readings["load_1"].value == 0.5
+    assert readings["load_5"].value == 0.4
+    assert readings["load_15"].value == 0.3
+    assert readings["cpu_usage"].value == 100
+    probe = system_capabilities(groups)
+    assert probe["temperature_sensors"]["sensors"][0]["enable"] is False
+    assert "private" not in repr(probe)
 
 
 def test_capabilities_are_allowlisted():
