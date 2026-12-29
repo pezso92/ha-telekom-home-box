@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.9
+
+- Mask recognizable IP and MAC addresses embedded in connected-device labels, including address-shaped runs with adjacent numbers.
+- Add regression tests for hostname formats and document the limits of best-effort redaction.
+
 ## 0.1.8
 
 - Add an opt-in connected device details sensor with active host names and connection types when reported.
