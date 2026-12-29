@@ -77,7 +77,7 @@ A manual pause survives a restart. If the gateway invalidates the HA session, ac
 
 ## Privacy and operation
 
-If an interface name contains a recognizable IP or MAC address, the integration first looks for another safe interface name. If none is available, it uses a numbered display name and identifier. The number may depend on the interface order returned by the gateway. Older registry entries containing addresses may remain in the Home Assistant entity registry.
+If an interface name contains a recognizable IP or MAC address, the integration first looks for another safe interface name. If none is available, or the fallback conflicts with another interface, it uses a numbered display name and identifier. The number may depend on the interface order returned by the gateway. Older registry entries containing addresses may remain in the Home Assistant entity registry.
 
 The integration uses SHA-512 authentication and read-only requests, and attempts to log out after each poll. Home Assistant stores the credentials in its configuration storage. HTTP is unencrypted on the local network, so use a trusted network. The integration does not send data to external services and does not store the gateway's public IP address.
 
