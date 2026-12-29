@@ -12,7 +12,7 @@ _MAC_IN_TEXT = re.compile(
     re.IGNORECASE,
 )
 # Also recognize hostname forms such as ip-192-168-1-20.
-_IPV4_IN_TEXT = re.compile(r"(?<!\d)(?<!\d\.)\d{1,3}([._-])\d{1,3}\1\d{1,3}\1\d{1,3}(?!\d|\.\d)")
+_IPV4_IN_TEXT = re.compile(r"(?<![0-9])[0-9]+([._-])[0-9]+(?:\1[0-9]+){2,}")
 # Consume whole hexadecimal runs so suffixes like ".box" cannot invalidate a match.
 _IPV6_RUN = re.compile(r"[0-9a-f:]+(?:\.\d{1,3}){0,3}(?:%[0-9a-z_.-]+)?", re.IGNORECASE)
 
@@ -30,7 +30,9 @@ def _redact_ipv6(match: re.Match[str]) -> str:
 def _redact_ipv4(match: re.Match[str]) -> str:
     """Mask address-shaped octets, including leading-zero forms."""
     octets = match.group().split(match.group(1))
-    return "…" if all(int(octet) <= 255 for octet in octets) else match.group()
+    valid = [len(octet) <= 3 and int(octet) <= 255 for octet in octets]
+    found = any(all(valid[start : start + 4]) for start in range(len(valid) - 3))
+    return "…" if found else match.group()
 
 
 @dataclass(frozen=True)
@@ -79,8 +81,8 @@ def connected_hosts(devices: Any) -> tuple[ConnectedHost, ...] | None:
         if _MAC_IN_TEXT.fullmatch(value):
             return None
         value = _IPV6_RUN.sub(_redact_ipv6, value)
-        value = _MAC_IN_TEXT.sub("…", value)
         value = _IPV4_IN_TEXT.sub(_redact_ipv4, value)
+        value = _MAC_IN_TEXT.sub("…", value)
         return None if value == "…" else value[:limit]
 
     hosts = []
