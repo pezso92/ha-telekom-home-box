@@ -85,7 +85,7 @@ The integration includes its own icon. Local brand images are supported by Home 
 
 ## Experimental system readings
 
-When supported by the firmware, memory total, free and used are reported in KiB, with usage as a percentage. Total and free memory are disabled by default. The 1-, 5- and 15-minute load averages are unitless. The 5- and 15-minute readings and CPU usage are disabled by default.
+When supported by the firmware, memory total, free and used are reported in KiB, with usage as a percentage. Used memory is total minus free. Depending on how the firmware accounts for cache, this estimate can be high. The 1-, 5- and 15-minute load averages are unitless. The 5- and 15-minute readings and CPU usage are disabled by default.
 
 System readings depend on the 5670 V2 firmware. Temperature data, when available, is currently included only in the downloadable integration diagnostics. Names and status are filtered, and raw router responses are excluded. CPU and temperature readings still need verification on a physical device.
 
