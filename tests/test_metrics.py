@@ -56,6 +56,32 @@ def test_host_names_do_not_leak_embedded_mac_addresses(address):
     assert {host.name for host in hosts} == {None, "android-…", "x" * 75 + "-…"}
 
 
+@pytest.mark.parametrize(
+    "address",
+    ["192.0.2.42", "2001:db8::42", "fe80::1%eth0", "::ffff:192.0.2.42"],
+)
+def test_display_fields_redact_embedded_ip_addresses(address):
+    """Redact addresses in names and connection labels before truncation."""
+    hosts = connected_hosts([
+        SimpleNamespace(
+            active=True, host_name=f"router [{address}]",
+            interface_type=f"link {address}",
+        ),
+        SimpleNamespace(active=True, host_name=address),
+    ])
+    assert {(host.name, host.connection) for host in hosts} == {
+        (None, None), ("router […]", "link …"),
+    }
+
+
+def test_non_address_version_numbers_are_preserved():
+    """Leave invalid IP candidates and ordinary labels unchanged."""
+    hosts = connected_hosts([
+        SimpleNamespace(active=True, host_name="firmware 999.0.2.42", interface_type="Wi-Fi"),
+    ])
+    assert hosts[0].name == "firmware 999.0.2.42"
+
+
 @pytest.mark.parametrize("value", [None, True, "", "nan", "inf", math.inf, {}, "bad"])
 def test_invalid_numbers(value):
     """Missing and nonfinite numbers must not become zero."""
