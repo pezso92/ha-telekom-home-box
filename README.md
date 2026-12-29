@@ -77,6 +77,8 @@ A kézi szüneteltetés újraindítás után is megmarad. Ha a router érvényte
 
 ## Adatvédelem és működés
 
+Az interfésznevekben felismert IP- vagy MAC-cím esetén az integráció először másik biztonságos interfésznevet keres. Ha nincs ilyen, vagy a tartalék név másik interfészével ütközik, sorszámozott nevet és azonosítót használ. A sorszám a router által visszaadott interfészsorrendtől függhet. A korábbi, címet tartalmazó entitásbejegyzések a HA entitáslistájában megmaradhatnak.
+
 Az integráció SHA-512 belépést és csak olvasási kéréseket használ, majd minden lekérdezés után megpróbál kijelentkezni. A belépési adatokat a Home Assistant konfigurációs tárhelye tárolja. HTTP esetén a helyi kapcsolat titkosítatlan, ezért megbízható hálózaton használd. Az integráció nem küld adatot külső szolgáltatásnak, és a router nyilvános IP-címét nem tárolja.
 
 Az alapértelmezett frissítési idő 180 másodperc. Az integráció beállításaiban 60–3600 másodperc közé állíthatod. Minden lekérdezés egy bejelentkezéssel jár, ezért ne állítsd a szükségesnél rövidebbre.
@@ -90,6 +92,8 @@ Ha a firmware elérhetővé teszi a memóriaadatokat, az integráció az összes
 A rendszeradatok elérhetősége a 5670 V2 firmware-étől függ. A hőmérséklet egyelőre csak a letölthető integrációdiagnosztikában szerepel, ha a router közöl ilyen adatot. A név és állapot szűrt, a teljes routerválasz nem kerül a diagnosztikába. A CPU- és hőmérsékletértékek valódi eszközön még ellenőrzésre szorulnak.
 
 A rendszeradatok külön, legfeljebb 15 másodperces lekérdezést kapnak. Ha nem érkezik válasz, a többi szenzor adatai megmaradnak. A memória natív egysége KiB, a Home Assistant számára javasolt megjelenítési egység MiB.
+
+Ha a köteg helyett egyenkénti olvasás szükséges, az időtúllépés előtt beérkezett rendszeradatok megmaradnak. A diagnosztika ezt `partial` állapottal jelzi.
 
 ## Tesztelés és fejlesztés
 

@@ -2,6 +2,7 @@
 
 import ipaddress
 import re
+from collections import Counter
 from dataclasses import dataclass
 from dataclasses import field as dataclass_field
 from datetime import datetime
@@ -61,30 +62,32 @@ class ConnectedHost:
     connection: str | None
 
 
+def display_text(value: Any, limit: int) -> str | None:
+    """Mask recognizable network addresses before truncating a display field."""
+    if not isinstance(value, str):
+        return None
+    value = "".join(c for c in value if c.isprintable()).strip()
+    if not value:
+        return None
+    try:
+        ipaddress.ip_address(value)
+        return None
+    except ValueError:
+        pass
+    if _MAC_IN_TEXT.fullmatch(value):
+        return None
+    value = _IPV6_RUN.sub(_redact_ipv6, value)
+    value = _MAC_IN_TEXT.sub("…", value)
+    value = _IPV4_IN_TEXT.sub(_redact_ipv4, value)
+    return None if value == "…" else value[:limit]
+
+
 def connected_hosts(devices: Any) -> tuple[ConnectedHost, ...] | None:
     """Keep only active hosts with known activity and safe display fields."""
     if not isinstance(devices, list) or not all(
         isinstance(getattr(d, "active", None), bool) for d in devices
     ):
         return None
-
-    def display_text(value: Any, limit: int) -> str | None:
-        if not isinstance(value, str):
-            return None
-        value = "".join(c for c in value if c.isprintable()).strip()
-        if not value:
-            return None
-        try:
-            ipaddress.ip_address(value)
-            return None
-        except ValueError:
-            pass
-        if _MAC_IN_TEXT.fullmatch(value):
-            return None
-        value = _IPV6_RUN.sub(_redact_ipv6, value)
-        value = _MAC_IN_TEXT.sub("…", value)
-        value = _IPV4_IN_TEXT.sub(_redact_ipv4, value)
-        return None if value == "…" else value[:limit]
 
     hosts = []
     for device in devices:
@@ -223,6 +226,68 @@ def _interfaces(value: Any) -> list[dict[str, Any]]:
     if not isinstance(value, list):
         return []
     return [item for item in value if isinstance(item, dict)]
+
+
+def _named_interfaces(value: Any) -> list[tuple[dict[str, Any], str, str]]:
+    """Choose safe, stable names before allocating positional fallbacks."""
+    candidates = []
+    for item in _interfaces(value):
+        selected = None
+        has_private_name = False
+        for field in ("alias", "ifc_name", "name"):
+            raw = item.get(field)
+            if not isinstance(raw, str):
+                continue
+            clean = "".join(c for c in raw if c.isprintable()).strip()
+            if not clean:
+                continue
+            label = display_text(clean, len(clean))
+            if label != clean:
+                has_private_name = True
+                continue
+            # Preserve the existing slug for harmless whitespace and controls.
+            slug = re.sub(r"[^a-z0-9]+", "_", raw.lower()).strip("_")
+            if slug:
+                selected = (label, slug)
+                break
+        candidates.append((item, selected, has_private_name))
+
+    # A secondary name must never take the identifier of a primary name.
+    primary = {selected[1] for _, selected, private in candidates if selected and not private}
+    secondary = Counter(
+        selected[1] for _, selected, private in candidates if selected and private
+    )
+    candidates = [
+        (
+            item,
+            None if private and selected and (selected[1] in primary or secondary[selected[1]] > 1)
+            else selected,
+            private,
+        )
+        for item, selected, private in candidates
+    ]
+    reserved = {selected[1] for _, selected, _ in candidates if selected}
+    seen: set[str] = set()
+    result = []
+    for index, (item, selected, has_private_name) in enumerate(candidates, start=1):
+        if selected:
+            if selected[1] in seen:
+                # The gateway has supplied the same identifying name twice.
+                continue
+            label, slug = selected
+        elif has_private_name:
+            label = f"Interface {index}"
+            base = f"redacted_interface_{index}"
+            slug = base
+            suffix = 2
+            while slug in seen or slug in reserved:
+                slug = f"{base}_{suffix}"
+                suffix += 1
+        else:
+            continue
+        seen.add(slug)
+        result.append((item, label, slug))
+    return result
 
 
 def _temperature_entries(value: Any) -> list[dict[str, Any]]:
@@ -422,15 +487,7 @@ def build_readings(
         add(reading)
 
     for group in ("optical", "ethernet", "radios"):
-        seen: set[str] = set()
-        for item in _interfaces(groups.get(group)):
-            alias = item.get("alias") or item.get("ifc_name") or item.get("name")
-            if not isinstance(alias, str) or not alias.strip():
-                continue
-            slug = re.sub(r"[^a-z0-9]+", "_", alias.lower()).strip("_")
-            if not slug or slug in seen:
-                continue
-            seen.add(slug)
+        for item, alias, slug in _named_interfaces(groups.get(group)):
             prefix = f"{group}_{slug}"
             if "status" in item:
                 add(

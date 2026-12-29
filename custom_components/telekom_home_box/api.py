@@ -248,18 +248,20 @@ async def validate_gateway(host: str, username: str, password: str, ssl: bool) -
         }
 
 
-async def _read_optional(client: SagemcomClient, paths: dict[str, str]) -> dict[str, Any]:
+async def _read_optional(
+    client: SagemcomClient, paths: dict[str, str], *, results: dict[str, Any] | None = None
+) -> dict[str, Any]:
     """Read a batch, falling back to individual paths for unsupported firmware."""
+    groups = {} if results is None else results
     try:
-        return await client.get_values_by_xpaths(paths, ignore_unknown_paths=True)
+        groups.update(await client.get_values_by_xpaths(paths, ignore_unknown_paths=True))
     except UNAVAILABLE_PATH:
-        groups = {}
         for key, path in paths.items():
             try:
                 groups[key] = await client.get_value_by_xpath(path)
             except UNAVAILABLE_PATH:
                 _LOGGER.debug("Gateway does not expose the %s path", key)
-        return groups
+    return groups
 
 
 async def fetch_readings(host: str, username: str, password: str, ssl: bool) -> GatewayData:
@@ -285,14 +287,19 @@ async def fetch_readings(host: str, username: str, password: str, ssl: bool) -> 
                 else SYSTEM_TIMEOUT
             )
             system_status = "skipped"
+            system_groups = {}
             if remaining > 0:
                 try:
                     async with asyncio.timeout(min(SYSTEM_TIMEOUT, remaining)):
-                        groups.update(await _read_optional(client, SYSTEM_PATHS))
+                        await _read_optional(client, SYSTEM_PATHS, results=system_groups)
                     system_status = "ok"
                 except (TimeoutError, ConnectionError, ClientConnectionError):
-                    system_status = "unavailable"
+                    system_status = (
+                        "partial" if any(v is not None for v in system_groups.values())
+                        else "unavailable"
+                    )
                     _LOGGER.debug("Gateway did not answer the system paths")
+            groups.update(system_groups)
             probe = system_capabilities(groups)
             probe["read_status"] = system_status
             readings = build_readings(info.up_time, info.reboot_count, hosts, groups)

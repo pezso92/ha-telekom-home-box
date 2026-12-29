@@ -1,6 +1,7 @@
 """Tests for gateway reading normalization."""
 
 import math
+import re
 from types import SimpleNamespace
 
 import pytest
@@ -14,6 +15,101 @@ from custom_components.telekom_home_box.metrics import (
     number,
     optical_quality,
 )
+
+
+@pytest.mark.parametrize(
+    "alias",
+    ["ETH-192.0.2.42", "ETH-02-11-22-33-44-AA", "ETH-2001:db8::42", "192.0.2.42"],
+)
+def test_interface_addresses_never_enter_labels_or_ids(alias):
+    """Redact interface addresses before creating persistent entity identifiers."""
+    readings = build_readings(None, None, None, {
+        "ethernet": [{"alias": alias, "status": "UP"}, {"alias": "PHY2", "status": "UP"}]
+    })
+    assert readings["ethernet_redacted_interface_1_link"].label == "Interface 1"
+    assert readings["ethernet_phy2_link"].label == "PHY2"
+    assert not re.search(r"192_0_2_42|02_11_22_33_44_aa|2001_db8", repr(readings).lower())
+
+
+def test_redacted_interfaces_have_distinct_identifiers():
+    """Two private aliases must not collapse into one entity."""
+    readings = build_readings(None, None, None, {
+        "ethernet": [
+            {"alias": "ETH-192.0.2.42", "status": "UP"},
+            {"alias": "ETH-192.0.2.43", "status": "UP"},
+        ]
+    })
+    assert "ethernet_redacted_interface_1_link" in readings
+    assert "ethernet_redacted_interface_2_link" in readings
+
+
+@pytest.mark.parametrize("alias", ["PHY1 ", " PHY1", "PHY1\n"])
+def test_harmless_alias_whitespace_preserves_identifier(alias):
+    """Keep the existing entity ID when cleaning a display label."""
+    readings = build_readings(None, None, None, {
+        "ethernet": [{"alias": alias, "status": "UP"}]
+    })
+    assert readings["ethernet_phy1_link"].label == "PHY1"
+
+
+def test_private_alias_uses_stable_interface_name_when_reordered():
+    """Keep physical ports distinct even when the gateway changes their order."""
+    ports = [
+        {"alias": "ETH-192.0.2.42", "ifc_name": "PHY1", "status": "UP"},
+        {"alias": "ETH-192.0.2.43", "ifc_name": "PHY2", "status": "DOWN"},
+    ]
+    for order in (ports, list(reversed(ports))):
+        readings = build_readings(None, None, None, {"ethernet": order})
+        assert readings["ethernet_phy1_link"].value is True
+        assert readings["ethernet_phy2_link"].value is False
+        assert "192.0.2" not in repr(readings)
+
+
+def test_private_alias_uses_name_when_interface_name_is_private():
+    """Try the remaining safe name before falling back to position."""
+    readings = build_readings(None, None, None, {"ethernet": [
+        {"alias": "192.0.2.42", "ifc_name": "192.0.2.43", "name": "PHY3", "status": "UP"}
+    ]})
+    assert readings["ethernet_phy3_link"].label == "PHY3"
+
+
+def test_positional_fallback_does_not_collide_with_real_names():
+    """Preserve real names and all readings when a fallback shares their slug."""
+    ports = [
+        {"alias": "192.0.2.42", "status": "UP"},
+        {"alias": "redacted_interface_1", "status": "DOWN"},
+    ]
+    readings = build_readings(None, None, None, {"ethernet": ports})
+    assert readings["ethernet_redacted_interface_1_link"].value is False
+    assert readings["ethernet_redacted_interface_1_2_link"].value is True
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_secondary_name_cannot_take_primary_identifier(reverse):
+    """Keep the primary port's state even when a private alias falls back to its name."""
+    ports = [
+        {"alias": "ETH-192.0.2.42", "ifc_name": "PHY1", "status": "UP"},
+        {"alias": "PHY1", "status": "DOWN"},
+    ]
+    if reverse:
+        ports.reverse()
+    readings = build_readings(None, None, None, {"ethernet": ports})
+    assert readings["ethernet_phy1_link"].value is False
+    index = 2 if reverse else 1
+    assert readings[f"ethernet_redacted_interface_{index}_link"].value is True
+    assert "192.0.2.42" not in repr(readings)
+
+
+def test_colliding_secondary_names_both_get_positional_identifiers():
+    """Avoid assigning a shared fallback name to either private port."""
+    ports = [
+        {"alias": "192.0.2.42", "ifc_name": "PHY1", "status": "UP"},
+        {"alias": "192.0.2.43", "ifc_name": "PHY1", "status": "DOWN"},
+    ]
+    readings = build_readings(None, None, None, {"ethernet": ports})
+    assert readings["ethernet_redacted_interface_1_link"].value is True
+    assert readings["ethernet_redacted_interface_2_link"].value is False
+    assert "ethernet_phy1_link" not in readings
 
 
 def test_connected_hosts_only_expose_display_fields():
