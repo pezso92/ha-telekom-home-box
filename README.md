@@ -77,7 +77,7 @@ A kézi szüneteltetés újraindítás után is megmarad. Ha a router érvényte
 
 ## Adatvédelem és működés
 
-Az interfésznevekben felismert IP- vagy MAC-cím esetén az integráció először másik biztonságos interfésznevet keres. Ha nincs ilyen, sorszámozott nevet és azonosítót használ. A sorszám a router által visszaadott interfészsorrendtől függhet. A korábbi, címet tartalmazó entitásbejegyzések a HA entitáslistájában megmaradhatnak.
+Az interfésznevekben felismert IP- vagy MAC-cím esetén az integráció először másik biztonságos interfésznevet keres. Ha nincs ilyen, vagy a tartalék név másik interfészével ütközik, sorszámozott nevet és azonosítót használ. A sorszám a router által visszaadott interfészsorrendtől függhet. A korábbi, címet tartalmazó entitásbejegyzések a HA entitáslistájában megmaradhatnak.
 
 Az integráció SHA-512 belépést és csak olvasási kéréseket használ, majd minden lekérdezés után megpróbál kijelentkezni. A belépési adatokat a Home Assistant konfigurációs tárhelye tárolja. HTTP esetén a helyi kapcsolat titkosítatlan, ezért megbízható hálózaton használd. Az integráció nem küld adatot külső szolgáltatásnak, és a router nyilvános IP-címét nem tárolja.
 
