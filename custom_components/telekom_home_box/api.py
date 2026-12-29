@@ -26,7 +26,7 @@ from sagemcom_api.exceptions import (
     UnsupportedHostException,
 )
 
-from .metrics import GatewayData, Reading, build_readings, connected_hosts
+from .metrics import GatewayData, Reading, build_readings, connected_hosts, system_capabilities
 
 _LOGGER = logging.getLogger(__name__)
 TIMEOUT = 60
@@ -38,6 +38,13 @@ OPTIONAL_PATHS = {
     "optical": "Device/Optical/Interfaces",
     "ethernet": "Device/Ethernet/Interfaces",
     "radios": "Device/WiFi/Radios",
+    "memory_total": "Device/DeviceInfo/MemoryStatus/Total",
+    "memory_free": "Device/DeviceInfo/MemoryStatus/Free",
+    "load_1": "Device/DeviceInfo/ProcessStatus/LoadAverage/Load1",
+    "load_5": "Device/DeviceInfo/ProcessStatus/LoadAverage/Load5",
+    "load_15": "Device/DeviceInfo/ProcessStatus/LoadAverage/Load15",
+    "cpu_usage": "Device/DeviceInfo/ProcessStatus/CPUUsage",
+    "temperature_sensors": "Device/DeviceInfo/TemperatureStatus/TemperatureSensor",
 }
 # Failures of one optional read, which must not discard the other readings.
 UNAVAILABLE_PATH = (
@@ -258,7 +265,7 @@ async def fetch_readings(host: str, username: str, password: str, ssl: bool) -> 
                     try:
                         groups[key] = await client.get_value_by_xpath(path)
                     except UNAVAILABLE_PATH:
-                        _LOGGER.debug("Gateway does not expose the %s interface path", key)
+                        _LOGGER.debug("Gateway does not expose the %s path", key)
             readings = build_readings(info.up_time, info.reboot_count, hosts, groups)
             if host_details is not None:
                 readings["connected_devices_details"] = Reading(
@@ -271,6 +278,7 @@ async def fetch_readings(host: str, username: str, password: str, ssl: bool) -> 
                 info.manufacturer or "Sagemcom",
                 info.software_version,
                 hosts=host_details,
+                system_probe=system_capabilities(groups),
             )
     except GatewayLogoutUnconfirmed:
         if result is None:
