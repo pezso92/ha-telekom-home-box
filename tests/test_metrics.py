@@ -43,6 +43,47 @@ def test_redacted_interfaces_have_distinct_identifiers():
     assert "ethernet_redacted_interface_2_link" in readings
 
 
+@pytest.mark.parametrize("alias", ["PHY1 ", " PHY1", "PHY1\n"])
+def test_harmless_alias_whitespace_preserves_identifier(alias):
+    """Keep the existing entity ID when cleaning a display label."""
+    readings = build_readings(None, None, None, {
+        "ethernet": [{"alias": alias, "status": "UP"}]
+    })
+    assert readings["ethernet_phy1_link"].label == "PHY1"
+
+
+def test_private_alias_uses_stable_interface_name_when_reordered():
+    """Keep physical ports distinct even when the gateway changes their order."""
+    ports = [
+        {"alias": "ETH-192.0.2.42", "ifc_name": "PHY1", "status": "UP"},
+        {"alias": "ETH-192.0.2.43", "ifc_name": "PHY2", "status": "DOWN"},
+    ]
+    for order in (ports, list(reversed(ports))):
+        readings = build_readings(None, None, None, {"ethernet": order})
+        assert readings["ethernet_phy1_link"].value is True
+        assert readings["ethernet_phy2_link"].value is False
+        assert "192.0.2" not in repr(readings)
+
+
+def test_private_alias_uses_name_when_interface_name_is_private():
+    """Try the remaining safe name before falling back to position."""
+    readings = build_readings(None, None, None, {"ethernet": [
+        {"alias": "192.0.2.42", "ifc_name": "192.0.2.43", "name": "PHY3", "status": "UP"}
+    ]})
+    assert readings["ethernet_phy3_link"].label == "PHY3"
+
+
+def test_positional_fallback_does_not_collide_with_real_names():
+    """Preserve real names and all readings when a fallback shares their slug."""
+    ports = [
+        {"alias": "192.0.2.42", "status": "UP"},
+        {"alias": "redacted_interface_1", "status": "DOWN"},
+    ]
+    readings = build_readings(None, None, None, {"ethernet": ports})
+    assert readings["ethernet_redacted_interface_1_link"].value is False
+    assert readings["ethernet_redacted_interface_1_2_link"].value is True
+
+
 def test_connected_hosts_only_expose_display_fields():
     """Keep active display names and connection types without addresses."""
     devices = [
