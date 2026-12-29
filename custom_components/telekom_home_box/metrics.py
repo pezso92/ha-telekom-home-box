@@ -61,30 +61,32 @@ class ConnectedHost:
     connection: str | None
 
 
+def display_text(value: Any, limit: int) -> str | None:
+    """Mask recognizable network addresses before truncating a display field."""
+    if not isinstance(value, str):
+        return None
+    value = "".join(c for c in value if c.isprintable()).strip()
+    if not value:
+        return None
+    try:
+        ipaddress.ip_address(value)
+        return None
+    except ValueError:
+        pass
+    if _MAC_IN_TEXT.fullmatch(value):
+        return None
+    value = _IPV6_RUN.sub(_redact_ipv6, value)
+    value = _MAC_IN_TEXT.sub("…", value)
+    value = _IPV4_IN_TEXT.sub(_redact_ipv4, value)
+    return None if value == "…" else value[:limit]
+
+
 def connected_hosts(devices: Any) -> tuple[ConnectedHost, ...] | None:
     """Keep only active hosts with known activity and safe display fields."""
     if not isinstance(devices, list) or not all(
         isinstance(getattr(d, "active", None), bool) for d in devices
     ):
         return None
-
-    def display_text(value: Any, limit: int) -> str | None:
-        if not isinstance(value, str):
-            return None
-        value = "".join(c for c in value if c.isprintable()).strip()
-        if not value:
-            return None
-        try:
-            ipaddress.ip_address(value)
-            return None
-        except ValueError:
-            pass
-        if _MAC_IN_TEXT.fullmatch(value):
-            return None
-        value = _IPV6_RUN.sub(_redact_ipv6, value)
-        value = _MAC_IN_TEXT.sub("…", value)
-        value = _IPV4_IN_TEXT.sub(_redact_ipv4, value)
-        return None if value == "…" else value[:limit]
 
     hosts = []
     for device in devices:
@@ -423,11 +425,20 @@ def build_readings(
 
     for group in ("optical", "ethernet", "radios"):
         seen: set[str] = set()
-        for item in _interfaces(groups.get(group)):
+        for index, item in enumerate(_interfaces(groups.get(group)), start=1):
             alias = item.get("alias") or item.get("ifc_name") or item.get("name")
             if not isinstance(alias, str) or not alias.strip():
                 continue
-            slug = re.sub(r"[^a-z0-9]+", "_", alias.lower()).strip("_")
+            safe_alias = display_text(alias, len(alias))
+            if safe_alias != alias:
+                # Never put an address in a label or persistent entity identifier.
+                # Use the interface position only for redacted aliases.
+                alias = f"Interface {index}"
+                slug = f"redacted_interface_{index}"
+                while slug in seen:
+                    slug += "_"
+            else:
+                slug = re.sub(r"[^a-z0-9]+", "_", alias.lower()).strip("_")
             if not slug or slug in seen:
                 continue
             seen.add(slug)
