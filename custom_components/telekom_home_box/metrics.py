@@ -227,6 +227,54 @@ def _interfaces(value: Any) -> list[dict[str, Any]]:
     return [item for item in value if isinstance(item, dict)]
 
 
+def _named_interfaces(value: Any) -> list[tuple[dict[str, Any], str, str]]:
+    """Choose safe, stable names before allocating positional fallbacks."""
+    candidates = []
+    for item in _interfaces(value):
+        selected = None
+        has_private_name = False
+        for field in ("alias", "ifc_name", "name"):
+            raw = item.get(field)
+            if not isinstance(raw, str):
+                continue
+            clean = "".join(c for c in raw if c.isprintable()).strip()
+            if not clean:
+                continue
+            label = display_text(clean, len(clean))
+            if label != clean:
+                has_private_name = True
+                continue
+            # Preserve the existing slug for harmless whitespace and controls.
+            slug = re.sub(r"[^a-z0-9]+", "_", raw.lower()).strip("_")
+            if slug:
+                selected = (label, slug)
+                break
+        candidates.append((item, selected, has_private_name))
+
+    reserved = {selected[1] for _, selected, _ in candidates if selected}
+    seen: set[str] = set()
+    result = []
+    for index, (item, selected, has_private_name) in enumerate(candidates, start=1):
+        if selected:
+            if selected[1] in seen:
+                # The gateway has supplied the same identifying name twice.
+                continue
+            label, slug = selected
+        elif has_private_name:
+            label = f"Interface {index}"
+            base = f"redacted_interface_{index}"
+            slug = base
+            suffix = 2
+            while slug in seen or slug in reserved:
+                slug = f"{base}_{suffix}"
+                suffix += 1
+        else:
+            continue
+        seen.add(slug)
+        result.append((item, label, slug))
+    return result
+
+
 def _temperature_entries(value: Any) -> list[dict[str, Any]]:
     """Accept the list and single-instance forms returned by different firmware."""
     if isinstance(value, list):
@@ -424,24 +472,7 @@ def build_readings(
         add(reading)
 
     for group in ("optical", "ethernet", "radios"):
-        seen: set[str] = set()
-        for index, item in enumerate(_interfaces(groups.get(group)), start=1):
-            alias = item.get("alias") or item.get("ifc_name") or item.get("name")
-            if not isinstance(alias, str) or not alias.strip():
-                continue
-            safe_alias = display_text(alias, len(alias))
-            if safe_alias != alias:
-                # Never put an address in a label or persistent entity identifier.
-                # Use the interface position only for redacted aliases.
-                alias = f"Interface {index}"
-                slug = f"redacted_interface_{index}"
-                while slug in seen:
-                    slug += "_"
-            else:
-                slug = re.sub(r"[^a-z0-9]+", "_", alias.lower()).strip("_")
-            if not slug or slug in seen:
-                continue
-            seen.add(slug)
+        for item, alias, slug in _named_interfaces(groups.get(group)):
             prefix = f"{group}_{slug}"
             if "status" in item:
                 add(
