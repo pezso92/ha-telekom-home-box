@@ -54,7 +54,7 @@ Signal quality uses the thresholds reported by the gateway. A value at or beyond
 
 Add the [compact example card](docs/dashboard.yaml) as a manual card using the complete YAML. Its labels are Hungarian and it discovers enabled entities automatically. The gateway reports link state, which alone does not establish internet reachability.
 
-To see device names, enable **Connected device details** on the integration's device page. It is disabled by default. The list includes active devices when activity is reported. Names and connection types depend on the firmware. The sensor does not expose separate IP or MAC address fields. Recognizable MAC addresses in names are redacted. Names are visible in current HA state, and the `devices` attribute is excluded from Recorder. Other HA users and integrations listening to state changes may access the current list.
+To see device names, enable **Connected device details** on the integration's device page. It is disabled by default. The list includes active devices when activity is reported. Names and connection types depend on the firmware. The sensor does not expose separate IP or MAC address fields. Recognizable IP and MAC addresses in names are redacted, including common hyphenated and underscored IP forms. Detection is best effort and may also mask parts of names. Names are visible in current HA state, and the `devices` attribute is excluded from Recorder. Other HA users and integrations listening to state changes may access the current list.
 
 ## Using the router web interface
 

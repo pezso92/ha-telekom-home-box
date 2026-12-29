@@ -56,6 +56,89 @@ def test_host_names_do_not_leak_embedded_mac_addresses(address):
     assert {host.name for host in hosts} == {None, "android-…", "x" * 75 + "-…"}
 
 
+@pytest.mark.parametrize(
+    "address",
+    ["192.0.2.42", "2001:db8::42", "fe80::1%eth0", "::ffff:192.0.2.42",
+     "2001:db8:aa:bb:cc:dd:ee:ff"],
+)
+def test_display_fields_redact_embedded_ip_addresses(address):
+    """Redact addresses in names and connection labels before truncation."""
+    hosts = connected_hosts([
+        SimpleNamespace(
+            active=True, host_name=f"router [{address}]",
+            interface_type=f"link {address}",
+        ),
+        SimpleNamespace(active=True, host_name=address),
+    ])
+    assert {(host.name, host.connection) for host in hosts} == {
+        (None, None), ("router […]", "link …"),
+    }
+
+
+def test_label_separator_before_ipv6():
+    """Mask an address immediately following a colon."""
+    hosts = connected_hosts([SimpleNamespace(active=True, host_name="router:2001:db8::42")])
+    assert hosts[0].name == "router…"
+
+
+@pytest.mark.parametrize(
+    ("label", "sensitive"),
+    [
+        ("ip-192-168-1-20", "192-168-1-20"),
+        ("192_168_1_20", "192_168_1_20"),
+        ("192.168.001.020", "192.168.001.020"),
+        ("2001:db8::1.fritz.box", "2001:db8::1"),
+        ("2001:db8::1.dev", "2001:db8::1"),
+        ("mobile:2001:db8:0:1:2:3:4:5", "2001:db8:0:1:2:3:4:5"),
+        ("2001:db8:0:1:2:3:4:5:", "2001:db8:0:1:2:3:4:5"),
+        ("device2001:db8::1", "2001:db8::1"),
+        ("mac:AA:BB:CC:DD:EE:FF", "AA:BB:CC:DD:EE:FF"),
+        ("aabb.ccdd.eeff", "aabb.ccdd.eeff"),
+        ("02-11-22-33-44-55", "02-11-22-33-44-55"),
+    ],
+)
+def test_address_like_host_labels_are_redacted(label, sensitive):
+    """Mask common hostname formats and adjacent punctuation."""
+    hosts = connected_hosts([SimpleNamespace(active=True, host_name=f"host {label}")])
+    assert sensitive.lower() not in hosts[0].name.lower()
+    assert "…" in hosts[0].name
+
+
+def test_address_only_hostname_forms_are_hidden():
+    """Do not present an address-only label as a device name."""
+    hosts = connected_hosts([SimpleNamespace(active=True, host_name="192_168_1_20")])
+    assert hosts[0].name is None
+
+
+@pytest.mark.parametrize(
+    ("label", "expected"),
+    [
+        ("ec2-10-0-0-5.local", "ec….local"),
+        ("tv2-192-168-1-20", "tv…"),
+        ("ip-192-168-1-20-3", "ip-…"),
+        ("1.192.168.1.20", None),
+        ("2026-192-168-1-20", None),
+        ("192.168.1.20.5000", None),
+        ("192_168_1_20_4", None),
+        ("999.0.2.42", "999.0.2.42"),
+        ("1-2-3", "1-2-3"),
+        ("Backup 2026-12-29-1", "Backup 2026-12-29-1"),
+    ],
+)
+def test_address_runs_with_adjacent_numbers(label, expected):
+    """Mask the whole numeric run if it contains an IPv4-shaped window."""
+    hosts = connected_hosts([SimpleNamespace(active=True, host_name=label)])
+    assert hosts[0].name == expected
+
+
+def test_non_address_version_numbers_are_preserved():
+    """Leave invalid IP candidates and ordinary labels unchanged."""
+    hosts = connected_hosts([
+        SimpleNamespace(active=True, host_name="firmware 999.0.2.42", interface_type="Wi-Fi"),
+    ])
+    assert hosts[0].name == "firmware 999.0.2.42"
+
+
 @pytest.mark.parametrize("value", [None, True, "", "nan", "inf", math.inf, {}, "bad"])
 def test_invalid_numbers(value):
     """Missing and nonfinite numbers must not become zero."""
