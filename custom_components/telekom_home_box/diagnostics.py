@@ -20,6 +20,7 @@ async def async_get_config_entry_diagnostics(
         "last_update_success": coordinator.last_update_success,
         "model": data.model,
         "firmware": data.firmware,
+        "system_capabilities": data.system_probe,
         "available_reading_types": sorted(
             {reading.translation_key for reading in data.readings.values()}
         ),

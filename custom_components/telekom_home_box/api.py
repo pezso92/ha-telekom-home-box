@@ -11,7 +11,7 @@ from typing import Any
 from urllib.parse import urlsplit
 from weakref import WeakValueDictionary
 
-from aiohttp import ClientConnectorError
+from aiohttp import ClientConnectionError, ClientConnectorError
 from sagemcom_api.client import SagemcomClient
 from sagemcom_api.enums import ApiMode, EncryptionMethod
 from sagemcom_api.exceptions import (
@@ -26,18 +26,30 @@ from sagemcom_api.exceptions import (
     UnsupportedHostException,
 )
 
-from .metrics import GatewayData, Reading, build_readings, connected_hosts
+from .metrics import GatewayData, Reading, build_readings, connected_hosts, system_capabilities
 
 _LOGGER = logging.getLogger(__name__)
 TIMEOUT = 60
 LOGOUT_TIMEOUT = 5
+SYSTEM_TIMEOUT = 15
 _QUIET_BACKOFF: ContextVar[bool] = ContextVar("telekom_quiet_backoff", default=False)
+_SESSION_DEADLINE: ContextVar[float | None] = ContextVar("telekom_session_deadline", default=None)
 _GATEWAY_LOCKS: WeakValueDictionary[str, asyncio.Lock] = WeakValueDictionary()
 OPTIONAL_PATHS = {
     "internet": "Device/IP/Interfaces",
     "optical": "Device/Optical/Interfaces",
     "ethernet": "Device/Ethernet/Interfaces",
     "radios": "Device/WiFi/Radios",
+}
+SYSTEM_PATHS = {
+    "memory_total": "Device/DeviceInfo/MemoryStatus/Total",
+    "memory_free": "Device/DeviceInfo/MemoryStatus/Free",
+    "load_1": "Device/DeviceInfo/ProcessStatus/LoadAverage/Load1",
+    "load_5": "Device/DeviceInfo/ProcessStatus/LoadAverage/Load5",
+    "load_15": "Device/DeviceInfo/ProcessStatus/LoadAverage/Load15",
+    "cpu_usage": "Device/DeviceInfo/ProcessStatus/CPUUsage",
+    "temperature_sensors": "Device/DeviceInfo/TemperatureStatus/TemperatureSensors",
+    "temperature_sensor": "Device/DeviceInfo/TemperatureStatus/TemperatureSensor",
 }
 # Failures of one optional read, which must not discard the other readings.
 UNAVAILABLE_PATH = (
@@ -172,7 +184,7 @@ async def _gateway_session(
             interrupted = False
             completed = False
             try:
-                async with asyncio.timeout(TIMEOUT):
+                async with asyncio.timeout(TIMEOUT) as session_timeout:
                     try:
                         await client.login()
                     except (
@@ -190,7 +202,11 @@ async def _gateway_session(
                             cause = cause.__cause__
                         raise GatewayLoginUnconfirmed from exc
                     logged_in = True
-                    yield client
+                    token = _SESSION_DEADLINE.set(session_timeout.when())
+                    try:
+                        yield client
+                    finally:
+                        _SESSION_DEADLINE.reset(token)
                     completed = True
             except GatewaySessionInterrupted:
                 # The session is no longer ours. Do not send a logout either.
@@ -232,6 +248,20 @@ async def validate_gateway(host: str, username: str, password: str, ssl: bool) -
         }
 
 
+async def _read_optional(client: SagemcomClient, paths: dict[str, str]) -> dict[str, Any]:
+    """Read a batch, falling back to individual paths for unsupported firmware."""
+    try:
+        return await client.get_values_by_xpaths(paths, ignore_unknown_paths=True)
+    except UNAVAILABLE_PATH:
+        groups = {}
+        for key, path in paths.items():
+            try:
+                groups[key] = await client.get_value_by_xpath(path)
+            except UNAVAILABLE_PATH:
+                _LOGGER.debug("Gateway does not expose the %s path", key)
+        return groups
+
+
 async def fetch_readings(host: str, username: str, password: str, ssl: bool) -> GatewayData:
     """Read basic data and supported optional interface paths."""
     result = None
@@ -246,19 +276,25 @@ async def fetch_readings(host: str, username: str, password: str, ssl: bool) -> 
                 host_details = connected_hosts(devices)
             except UNAVAILABLE_PATH:
                 _LOGGER.debug("Gateway does not expose the host list")
-            try:
-                groups = await client.get_values_by_xpaths(
-                    OPTIONAL_PATHS,
-                    ignore_unknown_paths=True,
-                )
-            except UNAVAILABLE_PATH:
-                # Some firmware rejects a whole batch when one path is restricted.
-                groups = {}
-                for key, path in OPTIONAL_PATHS.items():
-                    try:
-                        groups[key] = await client.get_value_by_xpath(path)
-                    except UNAVAILABLE_PATH:
-                        _LOGGER.debug("Gateway does not expose the %s interface path", key)
+            groups = await _read_optional(client, OPTIONAL_PATHS)
+            # Experimental paths must never consume the core poll's remaining deadline.
+            deadline = _SESSION_DEADLINE.get()
+            remaining = (
+                deadline - asyncio.get_running_loop().time() - 0.1
+                if deadline is not None
+                else SYSTEM_TIMEOUT
+            )
+            system_status = "skipped"
+            if remaining > 0:
+                try:
+                    async with asyncio.timeout(min(SYSTEM_TIMEOUT, remaining)):
+                        groups.update(await _read_optional(client, SYSTEM_PATHS))
+                    system_status = "ok"
+                except (TimeoutError, ConnectionError, ClientConnectionError):
+                    system_status = "unavailable"
+                    _LOGGER.debug("Gateway did not answer the system paths")
+            probe = system_capabilities(groups)
+            probe["read_status"] = system_status
             readings = build_readings(info.up_time, info.reboot_count, hosts, groups)
             if host_details is not None:
                 readings["connected_devices_details"] = Reading(
@@ -271,6 +307,7 @@ async def fetch_readings(host: str, username: str, password: str, ssl: bool) -> 
                 info.manufacturer or "Sagemcom",
                 info.software_version,
                 hosts=host_details,
+                system_probe=probe,
             )
     except GatewayLogoutUnconfirmed:
         if result is None:

@@ -83,6 +83,14 @@ Az alapértelmezett frissítési idő 180 másodperc. Az integráció beállít�
 
 Az integráció saját ikont is tartalmaz. A helyi márkaképek megjelenítését a Home Assistant 2026.3-as és újabb verziói támogatják. A részleteket a [Home Assistant útmutatója](https://contributors.home-assistant.io/blog/2026/02/24/brands-proxy-api/) ismerteti.
 
+## Kísérleti rendszeradatok
+
+Ha a firmware elérhetővé teszi a memóriaadatokat, az integráció az összes, szabad és használt memóriát KiB-ban, a használatot százalékban mutatja. A felhasznált memória az összes és a szabad memória különbsége. A gyorsítótár beszámítása firmware-függő, ezért ez a becslés magasabb lehet. Az 1, 5 és 15 perces terhelési átlag dimenzió nélküli érték. Az 5 és 15 perces szenzor, valamint a CPU-kihasználtság alapból letiltott.
+
+A rendszeradatok elérhetősége a 5670 V2 firmware-étől függ. A hőmérséklet egyelőre csak a letölthető integrációdiagnosztikában szerepel, ha a router közöl ilyen adatot. A név és állapot szűrt, a teljes routerválasz nem kerül a diagnosztikába. A CPU- és hőmérsékletértékek valódi eszközön még ellenőrzésre szorulnak.
+
+A rendszeradatok külön, legfeljebb 15 másodperces lekérdezést kapnak. Ha nem érkezik válasz, a többi szenzor adatai megmaradnak. A memória natív egysége KiB, a Home Assistant számára javasolt megjelenítési egység MiB.
+
 ## Tesztelés és fejlesztés
 
 A kliens működését szimulált XMO-válaszokkal teszteltük. Az alapul szolgáló Python-kliens a Magyar Telekom 5670-et SHA-512 móddal jelöli. Az optikai mezők értelmezését egy valódi 5670 V2-ről [nyilvánosan megosztott mintaadattal](https://github.com/hagyopatrik/ha-sagemcom-wan) is összevetettük. A valódi 5670 és 5670 V2 eszközök teljes körű ellenőrzése még szükséges, különösen a mobil tartalékra váltás esetén.

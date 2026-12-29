@@ -129,6 +129,30 @@
       },
       "optical_bias": {
         "name": "{interface} lézer előfeszítő áram"
+      },
+      "memory_total": {
+        "name": "Összes memória"
+      },
+      "memory_free": {
+        "name": "Szabad memória"
+      },
+      "memory_used": {
+        "name": "Használt memória"
+      },
+      "memory_usage": {
+        "name": "Memóriahasználat"
+      },
+      "load_1": {
+        "name": "Átlagos terhelés (1 perc)"
+      },
+      "load_5": {
+        "name": "Átlagos terhelés (5 perc)"
+      },
+      "load_15": {
+        "name": "Átlagos terhelés (15 perc)"
+      },
+      "cpu_usage": {
+        "name": "CPU-kihasználtság"
       }
     },
     "binary_sensor": {

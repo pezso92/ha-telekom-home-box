@@ -27,6 +27,8 @@ class HomeBoxSensor(HomeBoxEntity, SensorEntity):
         """Initialize the sensor."""
         super().__init__(entry, coordinator, reading)
         self._attr_native_unit_of_measurement = reading.unit
+        if reading.unit == "KiB" and reading.device_class == "data_size":
+            self._attr_suggested_unit_of_measurement = "MiB"
         self._attr_device_class = reading.device_class
         self._attr_state_class = reading.state_class
         if reading.diagnostic:

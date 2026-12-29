@@ -83,6 +83,14 @@ The default update interval is 180 seconds. You can set it to 60–3600 seconds 
 
 The integration includes its own icon. Local brand images are supported by Home Assistant 2026.3 and newer. See the [Home Assistant guide](https://contributors.home-assistant.io/blog/2026/02/24/brands-proxy-api/) for details.
 
+## Experimental system readings
+
+When supported by the firmware, memory total, free and used are reported in KiB, with usage as a percentage. Used memory is total minus free. Depending on how the firmware accounts for cache, this estimate can be high. The 1-, 5- and 15-minute load averages are unitless. The 5- and 15-minute readings and CPU usage are disabled by default.
+
+System readings depend on the 5670 V2 firmware. Temperature data, when available, is currently included only in the downloadable integration diagnostics. Names and status are filtered, and raw router responses are excluded. CPU and temperature readings still need verification on a physical device.
+
+System readings are requested separately with a maximum 15-second timeout. If they do not respond, other sensor readings are preserved. Memory is native KiB, with MiB suggested for Home Assistant display.
+
 ## Testing and development
 
 The client has been tested with simulated XMO responses. The underlying Python client lists the Magyar Telekom 5670 with SHA-512 authentication. Optical field interpretation was also compared with [publicly shared sample data](https://github.com/hagyopatrik/ha-sagemcom-wan) from a real 5670 V2. Real-device testing on the 5670 and 5670 V2 is still needed, especially for the switch to mobile backup.

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.10
+
+- Add experimental memory total, free, used and usage percentage sensors and unitless 1/5/15-minute load averages.
+- Keep CPU usage and 5/15-minute load averages disabled by default. Include filtered temperature information in diagnostics only.
+- Isolate system reads with a bounded timeout to preserve core readings when optional paths fail.
+- Improve temperature diagnostics, suggest MiB for memory display, and fix MAC redaction order.
+
+System readings have not yet been verified on a physical 5670 V2. CPU and temperature support remain unconfirmed.
+
 ## 0.1.9
 
 - Mask recognizable IP and MAC addresses embedded in connected-device labels, including address-shaped runs with adjacent numbers.

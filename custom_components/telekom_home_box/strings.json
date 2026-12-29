@@ -129,6 +129,30 @@
       },
       "optical_bias": {
         "name": "{interface} laser bias current"
+      },
+      "memory_total": {
+        "name": "Memory total"
+      },
+      "memory_free": {
+        "name": "Memory free"
+      },
+      "memory_used": {
+        "name": "Memory used"
+      },
+      "memory_usage": {
+        "name": "Memory usage"
+      },
+      "load_1": {
+        "name": "Load average (1 min)"
+      },
+      "load_5": {
+        "name": "Load average (5 min)"
+      },
+      "load_15": {
+        "name": "Load average (15 min)"
+      },
+      "cpu_usage": {
+        "name": "CPU usage"
       }
     },
     "binary_sensor": {

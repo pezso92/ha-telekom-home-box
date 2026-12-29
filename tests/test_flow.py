@@ -303,6 +303,23 @@ async def test_unconfirmed_login_cools_down(hass, gateway):
     fetch.assert_not_awaited()
 
 
+async def test_memory_sensors_suggest_mib(hass, gateway):
+    """Keep KiB native values while presenting memory in MiB."""
+    entry, fetch = gateway
+    readings = build_readings(None, None, None, {"memory_total": 262144, "memory_free": 65536})
+    fetch.return_value = replace(
+        fetch.return_value, readings={**fetch.return_value.readings, **readings}
+    )
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    entity_id = entity_registry.async_get(hass).async_get_entity_id(
+        "sensor", DOMAIN, f"{entry.unique_id}_memory_used"
+    )
+    state = hass.states.get(entity_id)
+    assert state.attributes["unit_of_measurement"] == "MiB"
+    assert float(state.state) == 192
+
+
 async def test_connected_details_are_opt_in_and_not_recorded(hass, gateway):
     """Keep host names off the default entity and out of recorder attributes."""
     from custom_components.telekom_home_box.metrics import ConnectedHost, Reading

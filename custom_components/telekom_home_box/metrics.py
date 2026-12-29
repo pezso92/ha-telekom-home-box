@@ -4,6 +4,7 @@ import ipaddress
 import re
 from dataclasses import dataclass
 from dataclasses import field as dataclass_field
+from datetime import datetime
 from typing import Any
 
 _MAC_IN_TEXT = re.compile(
@@ -81,8 +82,8 @@ def connected_hosts(devices: Any) -> tuple[ConnectedHost, ...] | None:
         if _MAC_IN_TEXT.fullmatch(value):
             return None
         value = _IPV6_RUN.sub(_redact_ipv6, value)
-        value = _IPV4_IN_TEXT.sub(_redact_ipv4, value)
         value = _MAC_IN_TEXT.sub("…", value)
+        value = _IPV4_IN_TEXT.sub(_redact_ipv4, value)
         return None if value == "…" else value[:limit]
 
     hosts = []
@@ -111,6 +112,7 @@ class GatewayData:
     firmware: str | None
     logout_confirmed: bool = True
     hosts: tuple[ConnectedHost, ...] | None = dataclass_field(default=None, repr=False)
+    system_probe: dict[str, Any] = dataclass_field(default_factory=dict, repr=False)
 
 
 def number(value: Any) -> float | None:
@@ -223,6 +225,160 @@ def _interfaces(value: Any) -> list[dict[str, Any]]:
     return [item for item in value if isinstance(item, dict)]
 
 
+def _temperature_entries(value: Any) -> list[dict[str, Any]]:
+    """Accept the list and single-instance forms returned by different firmware."""
+    if isinstance(value, list):
+        return [item for item in value if isinstance(item, dict)][:16]
+    if isinstance(value, dict):
+        if "temperature_status" in value:
+            return _temperature_entries(value["temperature_status"])
+        if "temperature_sensor" in value:
+            return _temperature_entries(value["temperature_sensor"])
+        if "temperature_sensors" in value:
+            return _temperature_entries(value["temperature_sensors"])
+        if "value" in value or "status" in value or "enable" in value:
+            return [value]
+        return [item for item in value.values() if isinstance(item, dict)][:16]
+    return []
+
+
+def _resource_value(value: Any, key: str) -> Any:
+    """Unwrap only known XMO resource fields, including direct and wrapped objects."""
+    field, wrappers = {
+        "memory_total": ("total", ("memory_status",)),
+        "memory_free": ("free", ("memory_status",)),
+        "load_1": ("load1", ("process_status", "load_average")),
+        "load_5": ("load5", ("process_status", "load_average")),
+        "load_15": ("load15", ("process_status", "load_average")),
+        "cpu_usage": ("cpu_usage", ("process_status",)),
+    }[key]
+    for _ in range(5):
+        if not isinstance(value, dict):
+            return value
+        if field in value:
+            value = value[field]
+        elif "value" in value:
+            value = value["value"]
+        else:
+            wrapper = next((name for name in wrappers if name in value), None)
+            if wrapper is None:
+                return None
+            value = value[wrapper]
+    return value if not isinstance(value, dict) else None
+
+
+def _system_groups(groups: dict[str, Any]) -> dict[str, Any]:
+    """Extract only the resource fields needed by sensors and diagnostics."""
+    keys = ("memory_total", "memory_free", "load_1", "load_5", "load_15", "cpu_usage")
+    values = {key: _resource_value(groups.get(key), key) for key in keys}
+    temperatures = groups.get("temperature_sensors")
+    if not _temperature_entries(temperatures):
+        fallback = groups.get("temperature_sensor")
+        if _temperature_entries(fallback):
+            temperatures = fallback
+    values["temperature_sensors"] = temperatures
+    return values
+
+
+def system_capabilities(groups: dict[str, Any]) -> dict[str, Any]:
+    """Describe only allowlisted resource fields. Never retain raw router responses."""
+    groups = _system_groups(groups)
+    def field_probe(value: Any, maximum: float) -> dict[str, Any]:
+        kind = (
+            "null" if value is None else
+            "boolean" if isinstance(value, bool) else
+            "number" if isinstance(value, (int, float)) else
+            "string" if isinstance(value, str) else
+            "object" if isinstance(value, dict) else
+            "array" if isinstance(value, list) else "other"
+        )
+        parsed = number(value)
+        if parsed is not None and not -274 <= parsed <= maximum:
+            parsed = None
+        return {"present": value is not None, "type": kind, "number": parsed}
+
+    fields = ("memory_total", "memory_free", "load_1", "load_5", "load_15", "cpu_usage")
+    result: dict[str, Any] = {
+        key: field_probe(groups.get(key), 100 if key == "cpu_usage" else 10**12)
+        for key in fields
+    }
+    sensors = _temperature_entries(groups.get("temperature_sensors"))
+    temperatures = []
+    for sensor in sensors:
+        name = sensor.get("name") or sensor.get("alias")
+        # Arbitrary names and timestamps may contain device identifiers.
+        name = name.casefold().strip() if isinstance(name, str) else ""
+        if name not in {"cpu", "soc", "board", "system", "ambient", "die"} and not re.fullmatch(
+            r"(?:main|bat|blv)sensor[0-9]{0,2}", name
+        ):
+            name = "other" if name else None
+        status = sensor.get("status")
+        status = status.casefold() if isinstance(status, str) else None
+        if status not in {"enabled", "disabled", "error"}:
+            status = None
+        enable = sensor.get("enable")
+        if isinstance(enable, str):
+            enable = {"true": True, "false": False, "1": True, "0": False}.get(enable.casefold())
+        elif isinstance(enable, (int, float)) and enable in (0, 1):
+            enable = bool(enable)
+        elif not isinstance(enable, bool):
+            enable = None
+        last_update = sensor.get("last_update")
+        if last_update is None or last_update == "":
+            update_status = "missing"
+        elif isinstance(last_update, str) and re.match(r"^0*1-\d{2}-\d{2}T", last_update.strip()):
+            update_status = "never"
+        else:
+            try:
+                date = datetime.fromisoformat(last_update.replace("Z", "+00:00"))
+                update_status = "never" if date.year == 1 else "valid"
+            except (TypeError, ValueError, AttributeError):
+                update_status = "unparsed"
+        temperatures.append({
+            "name": name,
+            "enable": enable,
+            "status": status,
+            "value": field_probe(sensor.get("value"), 200000),
+            "last_update": update_status,
+        })
+    result["temperature_sensors"] = {
+        "present": groups.get("temperature_sensors") is not None,
+        "sensors": temperatures,
+    }
+    return result
+
+
+def _system_readings(groups: dict[str, Any]) -> list[Reading]:
+    """Normalize optional resource measurements without turning missing values into zero."""
+    groups = _system_groups(groups)
+    readings = []
+    total = counter(groups.get("memory_total"))
+    free = counter(groups.get("memory_free"))
+    if total is not None and free is not None and 0 < total <= 2**53 and free <= total:
+        for key, value, enabled in (
+            ("memory_total", total, True),
+            ("memory_free", free, True),
+            ("memory_used", total - free, True),
+        ):
+            readings.append(Reading(
+                key, key, value, unit="KiB", device_class="data_size",
+                state_class="measurement", enabled=enabled, diagnostic=True,
+            ))
+        readings.append(Reading(
+            "memory_usage", "memory_usage", round((total - free) * 100 / total, 2),
+            unit="%", state_class="measurement", diagnostic=True,
+        ))
+    for key in ("load_1", "load_5", "load_15", "cpu_usage"):
+        value = number(groups.get(key))
+        if value is None or value < 0 or (key == "cpu_usage" and value > 100):
+            continue
+        readings.append(Reading(
+            key, key, value, unit="%" if key == "cpu_usage" else None,
+            state_class="measurement", enabled=key == "load_1", diagnostic=True,
+        ))
+    return readings
+
+
 def build_readings(
     uptime: Any,
     reboot_count: Any,
@@ -234,6 +390,9 @@ def build_readings(
 
     def add(reading: Reading) -> None:
         readings[reading.key] = reading
+
+    for reading in _system_readings(groups):
+        add(reading)
 
     if (value := counter(uptime)) is not None:
         add(
