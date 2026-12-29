@@ -84,6 +84,34 @@ def test_positional_fallback_does_not_collide_with_real_names():
     assert readings["ethernet_redacted_interface_1_2_link"].value is True
 
 
+@pytest.mark.parametrize("reverse", [False, True])
+def test_secondary_name_cannot_take_primary_identifier(reverse):
+    """Keep the primary port's state even when a private alias falls back to its name."""
+    ports = [
+        {"alias": "ETH-192.0.2.42", "ifc_name": "PHY1", "status": "UP"},
+        {"alias": "PHY1", "status": "DOWN"},
+    ]
+    if reverse:
+        ports.reverse()
+    readings = build_readings(None, None, None, {"ethernet": ports})
+    assert readings["ethernet_phy1_link"].value is False
+    index = 2 if reverse else 1
+    assert readings[f"ethernet_redacted_interface_{index}_link"].value is True
+    assert "192.0.2.42" not in repr(readings)
+
+
+def test_colliding_secondary_names_both_get_positional_identifiers():
+    """Avoid assigning a shared fallback name to either private port."""
+    ports = [
+        {"alias": "192.0.2.42", "ifc_name": "PHY1", "status": "UP"},
+        {"alias": "192.0.2.43", "ifc_name": "PHY1", "status": "DOWN"},
+    ]
+    readings = build_readings(None, None, None, {"ethernet": ports})
+    assert readings["ethernet_redacted_interface_1_link"].value is True
+    assert readings["ethernet_redacted_interface_2_link"].value is False
+    assert "ethernet_phy1_link" not in readings
+
+
 def test_connected_hosts_only_expose_display_fields():
     """Keep active display names and connection types without addresses."""
     devices = [
