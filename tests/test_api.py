@@ -250,6 +250,41 @@ async def test_restricted_system_path_keeps_core_and_other_resources():
     client.logout.assert_awaited_once()
 
 
+@pytest.mark.parametrize("failure", ["timeout", "connection"])
+async def test_partial_system_reads_survive_failure(monkeypatch, failure):
+    """Keep earlier values if an individual fallback read fails."""
+    monkeypatch.setattr(api, "SYSTEM_TIMEOUT", 0.02)
+    client = AsyncMock()
+    client.__aenter__.return_value = client
+    client.get_device_info.return_value = DeviceInfo(up_time=10)
+    client.get_hosts.return_value = []
+
+    async def read_paths(paths, **kwargs):
+        if paths is api.SYSTEM_PATHS:
+            raise AccessRestrictionException()
+        return {"radios": [{"alias": "RADIO2G4", "status": "UP"}]}
+
+    async def read_path(path):
+        if path.endswith("MemoryStatus/Total"):
+            return 1024
+        if path.endswith("MemoryStatus/Free"):
+            return 256
+        if path.endswith("CPUUsage"):
+            if failure == "connection":
+                raise ConnectionError()
+            await asyncio.sleep(10)
+        return None
+
+    client.get_values_by_xpaths.side_effect = read_paths
+    client.get_value_by_xpath.side_effect = read_path
+    with patch.object(api, "GatewayClient", return_value=client):
+        data = await api.fetch_readings("router", "admin", "password", False)
+    assert data.readings["memory_used"].value == 768
+    assert data.readings["radios_radio2g4_link"].value is True
+    assert data.system_probe["read_status"] == "partial"
+    client.logout.assert_awaited_once()
+
+
 async def test_system_read_respects_session_deadline(monkeypatch):
     """Reserve time to finish the session even when core reads are slow."""
     monkeypatch.setattr(api, "TIMEOUT", 0.6)
