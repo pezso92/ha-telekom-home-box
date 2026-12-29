@@ -79,10 +79,11 @@ async def test_real_client_read_only_session(hosts, connected):
         "Device/DeviceInfo/ProcessStatus/LoadAverage/Load5": "0.31",
         "Device/DeviceInfo/ProcessStatus/LoadAverage/Load15": "0.25",
         "Device/DeviceInfo/ProcessStatus/CPUUsage": 37,
-        "Device/DeviceInfo/TemperatureStatus/TemperatureSensor": [
-            {"Name": "CPU", "Enable": True, "Status": "Enabled", "Value": 55,
+        "Device/DeviceInfo/TemperatureStatus/TemperatureSensors": [
+            {"Alias": "CPU", "Enable": True, "Status": "Enabled", "Value": 55,
              "LastUpdate": "2026-12-29T10:00:00Z", "SerialNumber": "private"}
         ],
+        "Device/DeviceInfo/TemperatureStatus/TemperatureSensor": None,
     }
 
     async def handle(request):
@@ -141,6 +142,7 @@ async def test_real_client_read_only_session(hosts, connected):
     assert data.readings["load_1"].value == 0.42
     assert not data.readings["cpu_usage"].enabled
     assert data.system_probe["temperature_sensors"]["sensors"][0]["value"]["number"] == 55
+    assert data.system_probe["temperature_sensors"]["sensors"][0]["name"] == "cpu"
     assert "private" not in repr(data.system_probe)
     assert methods[0] == "logIn"
     assert methods[-1] == "logOut"
