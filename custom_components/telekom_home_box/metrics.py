@@ -230,6 +230,8 @@ def _temperature_entries(value: Any) -> list[dict[str, Any]]:
     if isinstance(value, list):
         return [item for item in value if isinstance(item, dict)][:16]
     if isinstance(value, dict):
+        if "temperature_status" in value:
+            return _temperature_entries(value["temperature_status"])
         if "temperature_sensor" in value:
             return _temperature_entries(value["temperature_sensor"])
         if "temperature_sensors" in value:
@@ -240,8 +242,45 @@ def _temperature_entries(value: Any) -> list[dict[str, Any]]:
     return []
 
 
+def _resource_value(value: Any, key: str) -> Any:
+    """Unwrap only known XMO resource fields, including direct and wrapped objects."""
+    field, wrappers = {
+        "memory_total": ("total", ("memory_status",)),
+        "memory_free": ("free", ("memory_status",)),
+        "load_1": ("load1", ("process_status", "load_average")),
+        "load_5": ("load5", ("process_status", "load_average")),
+        "load_15": ("load15", ("process_status", "load_average")),
+        "cpu_usage": ("cpu_usage", ("process_status",)),
+    }[key]
+    for _ in range(5):
+        if not isinstance(value, dict):
+            return value
+        if field in value:
+            value = value[field]
+        elif "value" in value:
+            value = value["value"]
+        else:
+            wrapper = next((name for name in wrappers if name in value), None)
+            if wrapper is None:
+                return None
+            value = value[wrapper]
+    return value if not isinstance(value, dict) else None
+
+
+def _system_groups(groups: dict[str, Any]) -> dict[str, Any]:
+    """Extract only the resource fields needed by sensors and diagnostics."""
+    keys = ("memory_total", "memory_free", "load_1", "load_5", "load_15", "cpu_usage")
+    values = {key: _resource_value(groups.get(key), key) for key in keys}
+    temperatures = groups.get("temperature_sensors")
+    if temperatures is None:
+        temperatures = groups.get("temperature_sensor")
+    values["temperature_sensors"] = temperatures
+    return values
+
+
 def system_capabilities(groups: dict[str, Any]) -> dict[str, Any]:
     """Describe only allowlisted resource fields. Never retain raw router responses."""
+    groups = _system_groups(groups)
     def field_probe(value: Any, maximum: float) -> dict[str, Any]:
         kind = (
             "null" if value is None else
@@ -264,7 +303,7 @@ def system_capabilities(groups: dict[str, Any]) -> dict[str, Any]:
     sensors = _temperature_entries(groups.get("temperature_sensors"))
     temperatures = []
     for sensor in sensors:
-        name = sensor.get("name")
+        name = sensor.get("name") or sensor.get("alias")
         # Arbitrary names and timestamps may contain device identifiers.
         name = name.casefold().strip() if isinstance(name, str) else ""
         if name not in {"cpu", "soc", "board", "system", "ambient", "die"}:
@@ -303,13 +342,14 @@ def system_capabilities(groups: dict[str, Any]) -> dict[str, Any]:
 
 def _system_readings(groups: dict[str, Any]) -> list[Reading]:
     """Normalize optional resource measurements without turning missing values into zero."""
+    groups = _system_groups(groups)
     readings = []
     total = counter(groups.get("memory_total"))
     free = counter(groups.get("memory_free"))
     if total is not None and free is not None and 0 < total <= 2**53 and free <= total:
         for key, value, enabled in (
-            ("memory_total", total, False),
-            ("memory_free", free, False),
+            ("memory_total", total, True),
+            ("memory_free", free, True),
             ("memory_used", total - free, True),
         ):
             readings.append(Reading(
