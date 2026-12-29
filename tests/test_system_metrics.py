@@ -99,12 +99,29 @@ def test_capabilities_are_allowlisted():
     sensors = probe["temperature_sensors"]["sensors"]
     assert sensors[0]["name"] == "cpu"
     assert sensors[0]["value"]["number"] == 55
-    assert sensors[0]["last_update"] == "2026-12-29T10:00:00+00:00"
+    assert sensors[0]["last_update"] == "valid"
     assert sensors[1]["name"] == "other"
     assert sensors[1]["status"] is None
-    assert sensors[1]["last_update"] is None
+    assert sensors[1]["last_update"] == "unparsed"
     for private in ("do-not-export", "private-", "192.0.2.1"):
         assert private not in repr(probe)
+
+
+def test_temperature_diagnostics_safe_names_and_dates():
+    """Preserve known sensor names and distinguish never measured timestamps."""
+    probe = system_capabilities({
+        "temperature_sensors": [],
+        "temperature_sensor": [
+            {"alias": "mainsensor1", "enable": 1, "last_update": "0001-01-01T00:00:00Z"},
+            {"alias": "batsensor2", "enable": 0, "last_update": "1-01-01T01: 00: 00+0100"},
+            {"alias": "blvsensor3", "last_update": None},
+            {"alias": "mainsensor123456", "last_update": "unrecognized"},
+        ],
+    })
+    sensors = probe["temperature_sensors"]["sensors"]
+    assert [s["name"] for s in sensors] == ["mainsensor1", "batsensor2", "blvsensor3", "other"]
+    assert [s["enable"] for s in sensors[:2]] == [True, False]
+    assert [s["last_update"] for s in sensors] == ["never", "never", "missing", "unparsed"]
 
 
 @pytest.mark.parametrize("label", ["tv 02-11-22-33-44-AA", "tv-AA-10-20-30-40-BB"])
