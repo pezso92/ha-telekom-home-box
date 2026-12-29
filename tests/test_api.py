@@ -73,6 +73,16 @@ async def test_real_client_read_only_session(hosts, connected):
         ],
         "Device/Ethernet/Interfaces": [{"Alias": "PHY1", "Status": "UP"}],
         "Device/WiFi/Radios": [{"Alias": "RADIO2G4", "Status": "UP", "Channel": 6}],
+        "Device/DeviceInfo/MemoryStatus/Total": "262144",
+        "Device/DeviceInfo/MemoryStatus/Free": "65536",
+        "Device/DeviceInfo/ProcessStatus/LoadAverage/Load1": "0.42",
+        "Device/DeviceInfo/ProcessStatus/LoadAverage/Load5": "0.31",
+        "Device/DeviceInfo/ProcessStatus/LoadAverage/Load15": "0.25",
+        "Device/DeviceInfo/ProcessStatus/CPUUsage": 37,
+        "Device/DeviceInfo/TemperatureStatus/TemperatureSensor": [
+            {"Name": "CPU", "Enable": True, "Status": "Enabled", "Value": 55,
+             "LastUpdate": "2026-12-29T10:00:00Z", "SerialNumber": "private"}
+        ],
     }
 
     async def handle(request):
@@ -127,6 +137,11 @@ async def test_real_client_read_only_session(hosts, connected):
     assert data.readings["internet_received_today"].value == 50
     assert "192.0.2.10" not in repr(data)
     assert data.readings["radios_radio2g4_channel"].value == 6
+    assert data.readings["memory_used"].value == 196608
+    assert data.readings["load_1"].value == 0.42
+    assert not data.readings["cpu_usage"].enabled
+    assert data.system_probe["temperature_sensors"]["sensors"][0]["value"]["number"] == 55
+    assert "private" not in repr(data.system_probe)
     assert methods[0] == "logIn"
     assert methods[-1] == "logOut"
     assert methods.count("logIn") == 1
