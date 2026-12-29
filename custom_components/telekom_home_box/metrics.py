@@ -11,6 +11,24 @@ _MAC_IN_TEXT = re.compile(
     re.IGNORECASE,
 )
 
+# Match candidate addresses in labels, then validate them with ipaddress.
+_IPV4_IN_TEXT = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?!\d|\.\d)")
+_IPV6_IN_TEXT = re.compile(
+    r"(?<![0-9a-f:])(?:[0-9a-f]{0,4}:){1,7}[0-9a-f:.]*(?:%[0-9a-z_.-]+)?(?![0-9a-f:])",
+    re.IGNORECASE,
+)
+
+
+def _redact_ip_match(match: re.Match[str]) -> str:
+    """Replace valid addresses while preserving trailing sentence punctuation."""
+    candidate = match.group()
+    address = candidate.rstrip(".")
+    try:
+        ipaddress.ip_address(address)
+    except ValueError:
+        return candidate
+    return "…" + candidate[len(address):]
+
 
 @dataclass(frozen=True)
 class Reading:
@@ -57,7 +75,10 @@ def connected_hosts(devices: Any) -> tuple[ConnectedHost, ...] | None:
             pass
         if _MAC_IN_TEXT.fullmatch(value):
             return None
-        return _MAC_IN_TEXT.sub("…", value)[:limit]
+        value = _MAC_IN_TEXT.sub("…", value)
+        value = _IPV6_IN_TEXT.sub(_redact_ip_match, value)
+        value = _IPV4_IN_TEXT.sub(_redact_ip_match, value)
+        return value[:limit]
 
     hosts = []
     for device in devices:
