@@ -272,8 +272,10 @@ def _system_groups(groups: dict[str, Any]) -> dict[str, Any]:
     keys = ("memory_total", "memory_free", "load_1", "load_5", "load_15", "cpu_usage")
     values = {key: _resource_value(groups.get(key), key) for key in keys}
     temperatures = groups.get("temperature_sensors")
-    if temperatures is None:
-        temperatures = groups.get("temperature_sensor")
+    if not _temperature_entries(temperatures):
+        fallback = groups.get("temperature_sensor")
+        if _temperature_entries(fallback):
+            temperatures = fallback
     values["temperature_sensors"] = temperatures
     return values
 
@@ -306,7 +308,9 @@ def system_capabilities(groups: dict[str, Any]) -> dict[str, Any]:
         name = sensor.get("name") or sensor.get("alias")
         # Arbitrary names and timestamps may contain device identifiers.
         name = name.casefold().strip() if isinstance(name, str) else ""
-        if name not in {"cpu", "soc", "board", "system", "ambient", "die"}:
+        if name not in {"cpu", "soc", "board", "system", "ambient", "die"} and not re.fullmatch(
+            r"(?:main|bat|blv)sensor[0-9]{0,2}", name
+        ):
             name = "other" if name else None
         status = sensor.get("status")
         status = status.casefold() if isinstance(status, str) else None
@@ -315,23 +319,27 @@ def system_capabilities(groups: dict[str, Any]) -> dict[str, Any]:
         enable = sensor.get("enable")
         if isinstance(enable, str):
             enable = {"true": True, "false": False, "1": True, "0": False}.get(enable.casefold())
+        elif isinstance(enable, (int, float)) and enable in (0, 1):
+            enable = bool(enable)
         elif not isinstance(enable, bool):
             enable = None
         last_update = sensor.get("last_update")
-        try:
-            last_update = (
-                datetime.fromisoformat(last_update.replace("Z", "+00:00")).isoformat()
-                if isinstance(last_update, str)
-                else None
-            )
-        except ValueError:
-            last_update = None
+        if last_update is None or last_update == "":
+            update_status = "missing"
+        elif isinstance(last_update, str) and re.match(r"^0*1-\d{2}-\d{2}T", last_update.strip()):
+            update_status = "never"
+        else:
+            try:
+                date = datetime.fromisoformat(last_update.replace("Z", "+00:00"))
+                update_status = "never" if date.year == 1 else "valid"
+            except (TypeError, ValueError, AttributeError):
+                update_status = "unparsed"
         temperatures.append({
             "name": name,
             "enable": enable,
             "status": status,
             "value": field_probe(sensor.get("value"), 200000),
-            "last_update": last_update,
+            "last_update": update_status,
         })
     result["temperature_sensors"] = {
         "present": groups.get("temperature_sensors") is not None,
