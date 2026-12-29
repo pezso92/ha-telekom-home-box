@@ -8,7 +8,12 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestServer
-from sagemcom_api.exceptions import AuthenticationException, UnknownException, UnknownPathException
+from sagemcom_api.exceptions import (
+    AccessRestrictionException,
+    AuthenticationException,
+    UnknownException,
+    UnknownPathException,
+)
 from sagemcom_api.models import DeviceInfo
 
 from custom_components.telekom_home_box import api
@@ -188,6 +193,83 @@ async def test_optional_path_fallback(error):
         data = await api.fetch_readings("router", "admin", "password", False)
     assert data.readings["optical_optical0_link"].value is True
     assert data.readings["connected_devices"].value == 0
+    client.logout.assert_awaited_once()
+
+
+async def test_system_timeout_keeps_core_readings(monkeypatch):
+    """A slow experimental path must not discard the core poll or its logout."""
+    monkeypatch.setattr(api, "SYSTEM_TIMEOUT", 0.02)
+    client = AsyncMock()
+    client.__aenter__.return_value = client
+    client.get_device_info.return_value = DeviceInfo(up_time=10)
+    client.get_hosts.return_value = []
+
+    async def read_paths(paths, **kwargs):
+        if paths is api.SYSTEM_PATHS:
+            await asyncio.sleep(10)
+        return {"radios": [{"alias": "RADIO2G4", "status": "UP"}]}
+
+    client.get_values_by_xpaths.side_effect = read_paths
+    with patch.object(api, "GatewayClient", return_value=client):
+        data = await api.fetch_readings("router", "admin", "password", False)
+    assert data.readings["uptime"].value == 10
+    assert data.readings["radios_radio2g4_link"].value is True
+    assert data.system_probe["read_status"] == "unavailable"
+    client.logout.assert_awaited_once()
+
+
+async def test_restricted_system_path_keeps_core_and_other_resources():
+    """A restricted system path must not affect the core batch."""
+    client = AsyncMock()
+    client.__aenter__.return_value = client
+    client.get_device_info.return_value = DeviceInfo(up_time=10)
+    client.get_hosts.return_value = []
+
+    async def read_paths(paths, **kwargs):
+        if paths is api.SYSTEM_PATHS:
+            raise AccessRestrictionException()
+        return {"radios": [{"alias": "RADIO2G4", "status": "UP"}]}
+
+    async def read_path(path):
+        if path.endswith("CPUUsage"):
+            raise AccessRestrictionException()
+        if path.endswith("MemoryStatus/Total"):
+            return 1024
+        if path.endswith("MemoryStatus/Free"):
+            return 256
+        return None
+
+    client.get_values_by_xpaths.side_effect = read_paths
+    client.get_value_by_xpath.side_effect = read_path
+    with patch.object(api, "GatewayClient", return_value=client):
+        data = await api.fetch_readings("router", "admin", "password", False)
+    assert data.readings["radios_radio2g4_link"].value is True
+    assert data.readings["memory_used"].value == 768
+    assert "cpu_usage" not in data.readings
+    assert client.get_value_by_xpath.await_count == len(api.SYSTEM_PATHS)
+    client.logout.assert_awaited_once()
+
+
+async def test_system_read_respects_session_deadline(monkeypatch):
+    """Reserve time to finish the session even when core reads are slow."""
+    monkeypatch.setattr(api, "TIMEOUT", 0.6)
+    monkeypatch.setattr(api, "SYSTEM_TIMEOUT", 10)
+    client = AsyncMock()
+    client.__aenter__.return_value = client
+    client.get_device_info.return_value = DeviceInfo(up_time=10)
+    client.get_hosts.return_value = []
+
+    async def read_paths(paths, **kwargs):
+        if paths is api.SYSTEM_PATHS:
+            await asyncio.sleep(10)
+        await asyncio.sleep(0.2)
+        return {}
+
+    client.get_values_by_xpaths.side_effect = read_paths
+    with patch.object(api, "GatewayClient", return_value=client):
+        data = await api.fetch_readings("router", "admin", "password", False)
+    assert data.readings["uptime"].value == 10
+    assert data.system_probe["read_status"] == "unavailable"
     client.logout.assert_awaited_once()
 
 
