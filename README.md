@@ -89,6 +89,8 @@ Ha a firmware elérhetővé teszi a memóriaadatokat, az integráció az összes
 
 A rendszeradatok elérhetősége a 5670 V2 firmware-étől függ. A hőmérséklet egyelőre csak a letölthető integrációdiagnosztikában szerepel, ha a router közöl ilyen adatot. A név és állapot szűrt, a teljes routerválasz nem kerül a diagnosztikába. A CPU- és hőmérsékletértékek valódi eszközön még ellenőrzésre szorulnak.
 
+A rendszeradatok külön, legfeljebb 15 másodperces lekérdezést kapnak. Ha nem érkezik válasz, a többi szenzor adatai megmaradnak. A memória natív egysége KiB, a Home Assistant számára javasolt megjelenítési egység MiB.
+
 ## Tesztelés és fejlesztés
 
 A kliens működését szimulált XMO-válaszokkal teszteltük. Az alapul szolgáló Python-kliens a Magyar Telekom 5670-et SHA-512 móddal jelöli. Az optikai mezők értelmezését egy valódi 5670 V2-ről [nyilvánosan megosztott mintaadattal](https://github.com/hagyopatrik/ha-sagemcom-wan) is összevetettük. A valódi 5670 és 5670 V2 eszközök teljes körű ellenőrzése még szükséges, különösen a mobil tartalékra váltás esetén.
@@ -96,4 +98,3 @@ A kliens működését szimulált XMO-válaszokkal teszteltük. Az alapul szolg�
 A teszteléshez Python 3.13 és `homeassistant==2025.12.5`, vagy Python 3.14 és `homeassistant==2026.12.3`, továbbá `sagemcom_api==1.7.0`, `pytest`, `pytest-asyncio` és `ruff` szükséges. Futtasd a `python -m pytest -q` és `ruff check custom_components tests` parancsokat.
 
 A projekt a [python-sagemcom-api](https://github.com/iMicknl/python-sagemcom-api) kliensre épül. Az optikai mezők értelmezéséhez a [sagemcom_fast_exporter](https://github.com/hairyhenderson/sagemcom_fast_exporter) forrása szolgált támpontként. A projekt [MIT licencű](LICENSE).
-
