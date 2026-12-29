@@ -1,6 +1,7 @@
 """Tests for gateway reading normalization."""
 
 import math
+import re
 from types import SimpleNamespace
 
 import pytest
@@ -14,6 +15,32 @@ from custom_components.telekom_home_box.metrics import (
     number,
     optical_quality,
 )
+
+
+@pytest.mark.parametrize(
+    "alias",
+    ["ETH-192.0.2.42", "ETH-02-11-22-33-44-AA", "ETH-2001:db8::42", "192.0.2.42"],
+)
+def test_interface_addresses_never_enter_labels_or_ids(alias):
+    """Redact interface addresses before creating persistent entity identifiers."""
+    readings = build_readings(None, None, None, {
+        "ethernet": [{"alias": alias, "status": "UP"}, {"alias": "PHY2", "status": "UP"}]
+    })
+    assert readings["ethernet_redacted_interface_1_link"].label == "Interface 1"
+    assert readings["ethernet_phy2_link"].label == "PHY2"
+    assert not re.search(r"192_0_2_42|02_11_22_33_44_aa|2001_db8", repr(readings).lower())
+
+
+def test_redacted_interfaces_have_distinct_identifiers():
+    """Two private aliases must not collapse into one entity."""
+    readings = build_readings(None, None, None, {
+        "ethernet": [
+            {"alias": "ETH-192.0.2.42", "status": "UP"},
+            {"alias": "ETH-192.0.2.43", "status": "UP"},
+        ]
+    })
+    assert "ethernet_redacted_interface_1_link" in readings
+    assert "ethernet_redacted_interface_2_link" in readings
 
 
 def test_connected_hosts_only_expose_display_fields():
