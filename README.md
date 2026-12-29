@@ -85,7 +85,7 @@ Az integráció saját ikont is tartalmaz. A helyi márkaképek megjelenítésé
 
 ## Kísérleti rendszeradatok
 
-Ha a firmware elérhetővé teszi a memóriaadatokat, az integráció az összes, szabad és használt memóriát KiB-ban, a használatot százalékban mutatja. Az összes és szabad memória alapból letiltott diagnosztikai szenzor. Az 1, 5 és 15 perces terhelési átlag dimenzió nélküli érték. Az 5 és 15 perces szenzor, valamint a CPU-kihasználtság alapból letiltott.
+Ha a firmware elérhetővé teszi a memóriaadatokat, az integráció az összes, szabad és használt memóriát KiB-ban, a használatot százalékban mutatja. A felhasznált memória az összes és a szabad memória különbsége. A gyorsítótár beszámítása firmware-függő, ezért ez a becslés magasabb lehet. Az 1, 5 és 15 perces terhelési átlag dimenzió nélküli érték. Az 5 és 15 perces szenzor, valamint a CPU-kihasználtság alapból letiltott.
 
 A rendszeradatok elérhetősége a 5670 V2 firmware-étől függ. A hőmérséklet egyelőre csak a letölthető integrációdiagnosztikában szerepel, ha a router közöl ilyen adatot. A név és állapot szűrt, a teljes routerválasz nem kerül a diagnosztikába. A CPU- és hőmérsékletértékek valódi eszközön még ellenőrzésre szorulnak.
 
