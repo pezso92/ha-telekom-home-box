@@ -58,7 +58,8 @@ def test_host_names_do_not_leak_embedded_mac_addresses(address):
 
 @pytest.mark.parametrize(
     "address",
-    ["192.0.2.42", "2001:db8::42", "fe80::1%eth0", "::ffff:192.0.2.42"],
+    ["192.0.2.42", "2001:db8::42", "fe80::1%eth0", "::ffff:192.0.2.42",
+     "2001:db8:aa:bb:cc:dd:ee:ff"],
 )
 def test_display_fields_redact_embedded_ip_addresses(address):
     """Redact addresses in names and connection labels before truncation."""
@@ -72,6 +73,12 @@ def test_display_fields_redact_embedded_ip_addresses(address):
     assert {(host.name, host.connection) for host in hosts} == {
         (None, None), ("router […]", "link …"),
     }
+
+
+def test_label_separator_before_ipv6():
+    """Mask an address immediately following a colon."""
+    hosts = connected_hosts([SimpleNamespace(active=True, host_name="router:2001:db8::42")])
+    assert hosts[0].name == "router:…"
 
 
 def test_non_address_version_numbers_are_preserved():
