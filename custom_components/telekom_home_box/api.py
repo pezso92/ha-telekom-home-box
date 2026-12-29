@@ -44,7 +44,8 @@ OPTIONAL_PATHS = {
     "load_5": "Device/DeviceInfo/ProcessStatus/LoadAverage/Load5",
     "load_15": "Device/DeviceInfo/ProcessStatus/LoadAverage/Load15",
     "cpu_usage": "Device/DeviceInfo/ProcessStatus/CPUUsage",
-    "temperature_sensors": "Device/DeviceInfo/TemperatureStatus/TemperatureSensor",
+    "temperature_sensors": "Device/DeviceInfo/TemperatureStatus/TemperatureSensors",
+    "temperature_sensor": "Device/DeviceInfo/TemperatureStatus/TemperatureSensor",
 }
 # Failures of one optional read, which must not discard the other readings.
 UNAVAILABLE_PATH = (
