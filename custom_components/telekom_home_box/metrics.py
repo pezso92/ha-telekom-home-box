@@ -26,6 +26,13 @@ def _redact_ip_match(match: re.Match[str]) -> str:
     try:
         ipaddress.ip_address(address)
     except ValueError:
+        # A single leading colon can be a label separator, as in "router:2001:db8::1".
+        if address.startswith(":") and not address.startswith("::"):
+            try:
+                ipaddress.ip_address(address[1:])
+            except ValueError:
+                return candidate
+            return ":…" + candidate[len(address):]
         return candidate
     return "…" + candidate[len(address):]
 
@@ -75,9 +82,9 @@ def connected_hosts(devices: Any) -> tuple[ConnectedHost, ...] | None:
             pass
         if _MAC_IN_TEXT.fullmatch(value):
             return None
-        value = _MAC_IN_TEXT.sub("…", value)
         value = _IPV6_IN_TEXT.sub(_redact_ip_match, value)
         value = _IPV4_IN_TEXT.sub(_redact_ip_match, value)
+        value = _MAC_IN_TEXT.sub("…", value)
         return value[:limit]
 
     hosts = []
