@@ -2,6 +2,7 @@
 
 import ipaddress
 import re
+from collections import Counter
 from dataclasses import dataclass
 from dataclasses import field as dataclass_field
 from datetime import datetime
@@ -251,6 +252,20 @@ def _named_interfaces(value: Any) -> list[tuple[dict[str, Any], str, str]]:
                 break
         candidates.append((item, selected, has_private_name))
 
+    # A secondary name must never take the identifier of a primary name.
+    primary = {selected[1] for _, selected, private in candidates if selected and not private}
+    secondary = Counter(
+        selected[1] for _, selected, private in candidates if selected and private
+    )
+    candidates = [
+        (
+            item,
+            None if private and selected and (selected[1] in primary or secondary[selected[1]] > 1)
+            else selected,
+            private,
+        )
+        for item, selected, private in candidates
+    ]
     reserved = {selected[1] for _, selected, _ in candidates if selected}
     seen: set[str] = set()
     result = []
