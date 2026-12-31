@@ -741,3 +741,98 @@ async def test_primary_wan_rate_entities_and_pause(hass, gateway):
     await coordinator.async_refresh()
     await hass.async_block_till_done()
     assert float(hass.states.get(entity_id).state) > 0
+
+
+async def test_wan_transition_events_ignore_unknown_and_pause(hass, gateway):
+    """Emit events only for transitions between consecutive known WAN states."""
+    entry, fetch = gateway
+    coordinator = entry.runtime_data
+    registry = entity_registry.async_get(hass)
+
+    async def set_wan(primary, backup):
+        readings = build_readings(
+            500,
+            None,
+            [True],
+            {
+                "internet": [
+                    {"alias": "IP_DATA", "status": primary},
+                    {"alias": "IP_BACKUP", "status": backup},
+                ]
+            },
+        )
+        fetch.return_value = replace(fetch.return_value, readings=readings)
+        await coordinator.async_refresh()
+        await hass.async_block_till_done()
+
+    await set_wan("UP", "DOWN")
+    entity_id = registry.async_get_entity_id("event", DOMAIN, f"{entry.unique_id}_wan_transition")
+    state = hass.states.get(entity_id)
+    assert state.attributes.get("event_type") is None
+
+    await set_wan("DOWN", "UP")
+    state = hass.states.get(entity_id)
+    assert state.attributes["event_type"] == "backup"
+    assert state.attributes["previous_state"] == "primary"
+
+    await set_wan("DOWN", "DOWN")
+    state = hass.states.get(entity_id)
+    assert state.attributes["event_type"] == "offline"
+    assert state.attributes["previous_state"] == "backup"
+    last_event = state.state
+
+    await set_wan("UNKNOWN", "DOWN")
+    assert hass.states.get(entity_id).state == "unavailable"
+    await set_wan("UP", "DOWN")
+    assert hass.states.get(entity_id).state == last_event
+
+    await coordinator.async_set_paused(True)
+    await coordinator.async_set_paused(False)
+    await hass.async_block_till_done()
+    await set_wan("DOWN", "UP")
+    state = hass.states.get(entity_id)
+    assert state.attributes["event_type"] == "backup"
+    assert state.attributes["previous_state"] == "primary"
+
+
+@pytest.mark.parametrize("cooldown", [False, True])
+async def test_wan_transition_after_short_poll_failure(hass, gateway, cooldown):
+    """Keep the last known WAN state through a short failed poll."""
+    entry, fetch = gateway
+    coordinator = entry.runtime_data
+    registry = entity_registry.async_get(hass)
+
+    def wan(primary, backup):
+        return build_readings(
+            500, None, [True],
+            {"internet": [
+                {"alias": "IP_DATA", "status": primary},
+                {"alias": "IP_BACKUP", "status": backup},
+            ]},
+        )
+
+    fetch.return_value = replace(fetch.return_value, readings=wan("UP", "DOWN"))
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    entity_id = registry.async_get_entity_id("event", DOMAIN, f"{entry.unique_id}_wan_transition")
+    from datetime import timedelta
+
+    # Include login timeout, cooldown and the next poll at a short interval.
+    coordinator._poll_interval = timedelta(seconds=60)
+    coordinator.last_wan_seen = hass.loop.time() - 750
+    if cooldown:
+        from custom_components.telekom_home_box.api import GatewayLoginUnconfirmed
+
+        fetch.side_effect = GatewayLoginUnconfirmed()
+    else:
+        fetch.side_effect = TimeoutError()
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get(entity_id).state == "unavailable"
+    fetch.side_effect = None
+    if coordinator.cooldown_until is not None:
+        coordinator.cooldown_until = hass.loop.time() - 1
+    fetch.return_value = replace(fetch.return_value, readings=wan("DOWN", "UP"))
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get(entity_id).attributes["event_type"] == "backup"

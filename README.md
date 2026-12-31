@@ -57,6 +57,8 @@ Saját irányítópulthoz használhatod a [kompakt mintakártyát](docs/dashboar
 
 Az eszköznevekhez az integráció eszközoldalán engedélyezd a **Csatlakozott eszközök részletei** érzékelőt. Alapból ki van kapcsolva. A lista csak az aktív eszközöket tartalmazza, amennyiben a router közli az aktivitást. A név és a kapcsolattípus a firmware-től függően hiányozhat. Az érzékelő külön IP- vagy MAC-cím mezőt nem közöl. A névben felismert IP- és MAC-címeket kitakarja. A gyakori, kötőjeles és aláhúzásos IP-formákat is szűri. A felismerés nem teljes körű, és egyes névrészleteket is kitakarhat. A nevek a HA aktuális állapotában láthatók, a `devices` attribútumot a Recorder nem naplózza. A Home Assistant többi felhasználója és az állapotváltozásokat figyelő integrációk hozzáférhetnek az aktuális listához.
 
+A **WAN-kapcsolat változása** eseményentitás automatizmusokhoz használható. A `primary`, `backup` és `offline` eseménytípus az új állapotot jelzi. Az attribútumok az előző és az új állapotot tartalmazzák. Induláskor, szüneteltetéskor és sikeresen beolvasott ismeretlen állapot után az első ismert mérés csak új alapot állít be. Rövid lekérdezési hibánál az előző állapot legfeljebb 720 másodperc + két frissítési időköz ideig megmarad. A két mérés közötti rövid váltásokat az integráció nem feltétlenül látja. A router által jelentett állapot nem igazolja az internet elérhetőségét.
+
 ## A router webes felületének használata
 
 Az 5670 egyes firmware-verziói egyszerre csak egy munkamenetet engednek. A webes belépés megszakíthatja a Home Assistant lekérdezését.
