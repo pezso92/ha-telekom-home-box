@@ -82,7 +82,7 @@ Az interfésznevekben felismert IP- vagy MAC-cím esetén az integráció elősz
 
 Az integráció SHA-512 belépést és csak olvasási kéréseket használ, majd minden lekérdezés után megpróbál kijelentkezni. A belépési adatokat a Home Assistant konfigurációs tárhelye tárolja. HTTP esetén a helyi kapcsolat titkosítatlan, ezért megbízható hálózaton használd. Az integráció nem küld adatot külső szolgáltatásnak, és a router nyilvános IP-címét nem tárolja.
 
-A sebesség az elsődleges WAN összesített bájtszámlálóinak különbségéből és az eltelt időből számított átlag. Az alapbeállítással körülbelül 3 perces átlagot mutat. Az első mérésnél, számláló-visszaállítás, újraindítás, szüneteltetés vagy WAN-váltás után új mérési pár szükséges. A mobil tartalék sebességét ez a két érzékelő nem méri.
+A sebesség az elsődleges WAN bájtszámlálóinak különbségéből és az eltelt időből számított átlag. Ha nincs összesített számláló, a napi számláló szolgál alapul. Éjfélkor vagy számlálótípus-váltáskor új mérési pár szükséges. A 30 másodpercnél sűrűbb frissítés megtartja az előző számítás alapját. Az alapbeállítással körülbelül 3 perces átlagot mutat. Az első mérésnél, számláló-visszaállítás, újraindítás, szüneteltetés vagy WAN-váltás után új mérési pár szükséges. A mobil tartalék sebességét ez a két érzékelő nem méri.
 
 Az alapértelmezett frissítési idő 180 másodperc. Az integráció beállításaiban 60–3600 másodperc közé állíthatod. Minden lekérdezés egy bejelentkezéssel jár, ezért ne állítsd a szükségesnél rövidebbre.
 
