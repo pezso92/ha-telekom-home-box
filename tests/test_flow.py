@@ -696,7 +696,11 @@ async def test_primary_wan_rate_entities_and_pause(hass, gateway):
     coordinator = entry.runtime_data
     registry = entity_registry.async_get(hass)
 
+    sample_time = 0
+
     def set_counters(received, sent):
+        nonlocal sample_time
+        sample_time += 60
         readings = build_readings(
             500,
             None,
@@ -711,7 +715,9 @@ async def test_primary_wan_rate_entities_and_pause(hass, gateway):
                 ]
             },
         )
-        fetch.return_value = replace(fetch.return_value, readings=readings)
+        fetch.return_value = replace(
+            fetch.return_value, readings=readings, traffic_sample_time=sample_time
+        )
 
     set_counters(1_000_000, 500_000)
     await coordinator.async_refresh()
