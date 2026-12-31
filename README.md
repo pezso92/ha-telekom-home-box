@@ -14,6 +14,7 @@ A megjelenő érzékelők a router firmware-étől és a hozzáférési jogoktó
 
 - Az aktív WAN-interfész: elsődleges, mobil tartalék vagy mindkettő leállva. Ez a router által jelentett állapot, az internet elérhetőségét nem igazolja. Ha mindkettő aktív, az elsődlegest mutatja.
 - Internetforgalom összesen és aznap
+- Az elsődleges WAN letöltési és feltöltési átlagsebessége Mbit/s-ban, két sikeres lekérdezés között
 - Üzemidő, újraindítások és csatlakozott eszközök száma
 - Opcionális eszközlista a router által jelentett nevekkel és kapcsolattípusokkal
 - Optikai kapcsolat állapota, jelszint, adóteljesítmény, hőmérséklet, feszültség és lézeráram
@@ -80,6 +81,8 @@ A kézi szüneteltetés újraindítás után is megmarad. Ha a router érvényte
 Az interfésznevekben felismert IP- vagy MAC-cím esetén az integráció először másik biztonságos interfésznevet keres. Ha nincs ilyen, vagy a tartalék név másik interfészével ütközik, sorszámozott nevet és azonosítót használ. A sorszám a router által visszaadott interfészsorrendtől függhet. A korábbi, címet tartalmazó entitásbejegyzések a HA entitáslistájában megmaradhatnak.
 
 Az integráció SHA-512 belépést és csak olvasási kéréseket használ, majd minden lekérdezés után megpróbál kijelentkezni. A belépési adatokat a Home Assistant konfigurációs tárhelye tárolja. HTTP esetén a helyi kapcsolat titkosítatlan, ezért megbízható hálózaton használd. Az integráció nem küld adatot külső szolgáltatásnak, és a router nyilvános IP-címét nem tárolja.
+
+A sebesség az elsődleges WAN összesített bájtszámlálóinak különbségéből és az eltelt időből számított átlag. Az alapbeállítással körülbelül 3 perces átlagot mutat. Az első mérésnél, számláló-visszaállítás, újraindítás, szüneteltetés vagy WAN-váltás után új mérési pár szükséges. A mobil tartalék sebességét ez a két érzékelő nem méri.
 
 Az alapértelmezett frissítési idő 180 másodperc. Az integráció beállításaiban 60–3600 másodperc közé állíthatod. Minden lekérdezés egy bejelentkezéssel jár, ezért ne állítsd a szükségesnél rövidebbre.
 

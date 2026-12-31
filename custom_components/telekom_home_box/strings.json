@@ -115,6 +115,12 @@
           "offline": "Interfaces down"
         }
       },
+      "internet_received_rate": {
+        "name": "Primary WAN average download rate"
+      },
+      "internet_sent_rate": {
+        "name": "Primary WAN average upload rate"
+      },
       "internet_received": {
         "name": "Internet received data"
       },
