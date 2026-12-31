@@ -65,7 +65,7 @@ class HomeBoxWanEvent(HomeBoxEntity, EventEntity):
         """Preserve the last known state across short polling failures."""
         current = self._wan_state()
         previous = self._previous
-        max_gap = 600 + 2 * self.coordinator._poll_interval.total_seconds()
+        max_gap = 720 + 2 * self.coordinator._poll_interval.total_seconds()
         seen = self.coordinator.last_wan_seen
         prior_seen = self.coordinator.previous_wan_seen
         now = self.hass.loop.time()
