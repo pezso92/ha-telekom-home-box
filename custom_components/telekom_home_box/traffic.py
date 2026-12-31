@@ -30,7 +30,9 @@ class TrafficRateTracker:
         def integer_value(key: str) -> int | None:
             reading = readings.get(key)
             value = reading.value if reading else None
-            return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else None
+            if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
+                return value
+            return None
 
         uptime = integer_value("uptime")
         reboots = integer_value("reboots")
