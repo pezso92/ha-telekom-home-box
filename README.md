@@ -90,6 +90,12 @@ Az alapértelmezett frissítési idő 180 másodperc. Az integráció beállít�
 
 Az integráció saját ikont is tartalmaz. A helyi márkaképek megjelenítését a Home Assistant 2026.3-as és újabb verziói támogatják. A részleteket a [Home Assistant útmutatója](https://contributors.home-assistant.io/blog/2026/02/24/brands-proxy-api/) ismerteti.
 
+### Optikai jel trendje
+
+Az optikai vételi jelszintből interfészenként **jelromlás** problémaszenzor és egy alapból letiltott **jelszintcsökkenés** diagnosztikai érzékelő készül, ha elegendő mérés áll rendelkezésre. A számítás az utolsó 60 perc első és utolsó három mérésének mediánját hasonlítja össze. A két medián időpontja között legalább 15 percnek kell eltelnie. Legalább 2 dB csökkenésnél a problémaszenzor bekapcsol, 1 dB vagy kisebb csökkenésnél kikapcsol. A trendhez legalább hat mérés kell.
+
+Szüneteltetés, lekérdezési hiba, újraindítás, leállt optikai kapcsolat vagy hosszú mérési szünet után a számítás újrakezdődik. A hosszú frissítési időköz miatt előfordulhat, hogy nincs elegendő mérés. A trend tájékoztató jellegű, és idővel visszaállhat akkor is, ha az alacsonyabb jelszint tartós marad. Az abszolút jelminőséget a router küszöbértékeiből számított külön érzékelő mutatja.
+
 ## Kísérleti rendszeradatok
 
 Ha a firmware elérhetővé teszi a memóriaadatokat, az integráció az összes, szabad és használt memóriát KiB-ban, a használatot százalékban mutatja. A felhasznált memória az összes és a szabad memória különbsége. A gyorsítótár beszámítása firmware-függő, ezért ez a becslés magasabb lehet. Az 1, 5 és 15 perces terhelési átlag dimenzió nélküli érték. Az 5 és 15 perces szenzor, valamint a CPU-kihasználtság alapból letiltott.

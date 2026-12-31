@@ -90,6 +90,12 @@ The default update interval is 180 seconds. You can set it to 60–3600 seconds 
 
 The integration includes its own icon. Local brand images are supported by Home Assistant 2026.3 and newer. See the [Home Assistant guide](https://contributors.home-assistant.io/blog/2026/02/24/brands-proxy-api/) for details.
 
+### Optical signal trend
+
+When enough readings are available, each optical interface gets a **signal degradation** problem sensor and a **signal drop** diagnostic sensor. The diagnostic sensor is disabled by default. The calculation compares the medians of the first and last three samples within the past 60 minutes. The median timestamps must be at least 15 minutes apart, and at least six samples are required. The problem sensor turns on at a 2 dB drop and turns off at a drop of 1 dB or less.
+
+A pause, failed poll, reboot, down optical link or long sampling gap resets the calculation. Long update intervals may leave too few samples. The trend is advisory and can clear over time even if the lower signal level persists. A separate quality sensor uses the gateway's absolute thresholds.
+
 ## Experimental system readings
 
 When supported by the firmware, memory total, free and used are reported in KiB, with usage as a percentage. Used memory is total minus free. Depending on how the firmware accounts for cache, this estimate can be high. The 1-, 5- and 15-minute load averages are unitless. The 5- and 15-minute readings and CPU usage are disabled by default.

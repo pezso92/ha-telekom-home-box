@@ -65,6 +65,9 @@
       }
     },
     "sensor": {
+      "optical_signal_drop": {
+        "name": "{interface} optikai jelszintcsökkenés"
+      },
       "uptime": {
         "name": "Üzemidő"
       },
@@ -167,6 +170,9 @@
       }
     },
     "binary_sensor": {
+      "optical_signal_degrading": {
+        "name": "{interface} optikai jelromlás"
+      },
       "optical_link": {
         "name": "{interface} optikai kapcsolat"
       },

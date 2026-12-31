@@ -23,6 +23,7 @@ from sagemcom_api.exceptions import (
 from .api import GatewayLoginUnconfirmed, GatewaySessionInterrupted, fetch_readings
 from .const import DOMAIN
 from .metrics import GatewayData
+from .optical_trend import OpticalTrendTracker
 from .traffic import TrafficRateTracker
 
 _LOGGER = logging.getLogger(__name__)
@@ -58,6 +59,12 @@ class HomeBoxCoordinator(DataUpdateCoordinator[GatewayData]):
         self.cooldown_until: float | None = None
         self._cooldown_has_data = False
         self._traffic = TrafficRateTracker()
+        self._optical_trend = OpticalTrendTracker(interval.total_seconds() * 2)
+
+    def _reset_derived(self) -> None:
+        """Discard derived baselines after interrupted polling."""
+        self._traffic.reset()
+        self._optical_trend.reset()
 
     @property
     def readings_available(self) -> bool:
@@ -101,7 +108,7 @@ class HomeBoxCoordinator(DataUpdateCoordinator[GatewayData]):
             if self.paused == paused:
                 return
             self.paused = paused
-            self._traffic.reset()
+            self._reset_derived()
             self._pause_reason = reason if paused else None
             self.cooldown_until = None
             self._cooldown_has_data = False
@@ -128,7 +135,7 @@ class HomeBoxCoordinator(DataUpdateCoordinator[GatewayData]):
         async with self._pause_lock:
             if self.paused:
                 return
-            self._traffic.reset()
+            self._reset_derived()
             self.cooldown_until = self.hass.loop.time() + COOLDOWN.total_seconds()
             self._cooldown_has_data = fresh_data
             self.update_interval = COOLDOWN
@@ -162,9 +169,11 @@ class HomeBoxCoordinator(DataUpdateCoordinator[GatewayData]):
                     completed = True
                 finally:
                     if not completed:
-                        self._traffic.reset()
+                        self._reset_derived()
                 if not self.paused:
-                    result = self._traffic.update(result, self.hass.loop.time())
+                    now = self.hass.loop.time()
+                    result = self._traffic.update(result, now)
+                    result = self._optical_trend.update(result, now)
         except GatewaySessionInterrupted:
             # A displaced session may belong to a person using the web interface.
             await self.async_set_paused(True, reason="interrupted")

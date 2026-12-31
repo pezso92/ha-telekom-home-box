@@ -65,6 +65,9 @@
       }
     },
     "sensor": {
+      "optical_signal_drop": {
+        "name": "{interface} optical signal drop"
+      },
       "uptime": {
         "name": "Uptime"
       },
@@ -167,6 +170,9 @@
       }
     },
     "binary_sensor": {
+      "optical_signal_degrading": {
+        "name": "{interface} optical signal degradation"
+      },
       "optical_link": {
         "name": "{interface} optical link"
       },
