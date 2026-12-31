@@ -12,6 +12,7 @@ This is an unofficial community project. Full end-to-end testing on real devices
 
 Available sensors depend on the gateway firmware and account permissions.
 
+- Primary WAN average download and upload rates in Mbit/s.
 - Active WAN interface: primary, mobile backup or both down. The gateway reports this state, which does not establish internet reachability. If both are up, the sensor shows primary.
 - Internet traffic in total and for the current day
 - Uptime, restart count and connected-device count
@@ -80,6 +81,8 @@ A manual pause survives a restart. If the gateway invalidates the HA session, ac
 If an interface name contains a recognizable IP or MAC address, the integration first looks for another safe interface name. If none is available, or the fallback conflicts with another interface, it uses a numbered display name and identifier. The number may depend on the interface order returned by the gateway. Older registry entries containing addresses may remain in the Home Assistant entity registry.
 
 The integration uses SHA-512 authentication and read-only requests, and attempts to log out after each poll. Home Assistant stores the credentials in its configuration storage. HTTP is unencrypted on the local network, so use a trusted network. The integration does not send data to external services and does not store the gateway's public IP address.
+
+Primary WAN download and upload rates are averages calculated from byte counters over two successful polls. Daily counters are used when totals are absent. Midnight or a counter-source change requires a new baseline. Polls less than 30 seconds apart retain the previous baseline. At the default interval they cover about three minutes. A new baseline is required after a counter reset, reboot, pause, or WAN switch. These sensors do not measure mobile backup traffic.
 
 The default update interval is 180 seconds. You can set it to 60–3600 seconds in the integration options. Every poll logs in once, so do not make it shorter than you need.
 

@@ -279,6 +279,7 @@ async def fetch_readings(host: str, username: str, password: str, ssl: bool) -> 
             except UNAVAILABLE_PATH:
                 _LOGGER.debug("Gateway does not expose the host list")
             groups = await _read_optional(client, OPTIONAL_PATHS)
+            traffic_sample_time = asyncio.get_running_loop().time()
             # Experimental paths must never consume the core poll's remaining deadline.
             deadline = _SESSION_DEADLINE.get()
             remaining = (
@@ -315,6 +316,7 @@ async def fetch_readings(host: str, username: str, password: str, ssl: bool) -> 
                 info.software_version,
                 hosts=host_details,
                 system_probe=probe,
+                traffic_sample_time=traffic_sample_time,
             )
     except GatewayLogoutUnconfirmed:
         if result is None:

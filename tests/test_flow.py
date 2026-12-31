@@ -688,3 +688,56 @@ async def test_internet_entities(hass, gateway):
     state = hass.states.get(today)
     assert float(state.state) == 1000
     assert state.attributes["state_class"] == "total_increasing"
+
+
+async def test_primary_wan_rate_entities_and_pause(hass, gateway):
+    """Discover rate sensors after two polls and reset them across a pause."""
+    entry, fetch = gateway
+    coordinator = entry.runtime_data
+    registry = entity_registry.async_get(hass)
+
+    sample_time = 0
+
+    def set_counters(received, sent):
+        nonlocal sample_time
+        sample_time += 60
+        readings = build_readings(
+            500,
+            None,
+            [True],
+            {
+                "internet": [
+                    {
+                        "alias": "IP_DATA",
+                        "status": "UP",
+                        "stats": {"bytes_received": received, "bytes_sent": sent},
+                    }
+                ]
+            },
+        )
+        fetch.return_value = replace(
+            fetch.return_value, readings=readings, traffic_sample_time=sample_time
+        )
+
+    set_counters(1_000_000, 500_000)
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    unique_id = f"{entry.unique_id}_internet_received_rate"
+    assert registry.async_get_entity_id("sensor", DOMAIN, unique_id) is None
+
+    set_counters(2_000_000, 750_000)
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    entity_id = registry.async_get_entity_id("sensor", DOMAIN, unique_id)
+    state = hass.states.get(entity_id)
+    assert float(state.state) > 0
+    assert state.attributes["state_class"] == "measurement"
+
+    await coordinator.async_set_paused(True)
+    await coordinator.async_set_paused(False)
+    await hass.async_block_till_done()
+    assert hass.states.get(entity_id).state == "unavailable"
+    set_counters(3_000_000, 1_000_000)
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert float(hass.states.get(entity_id).state) > 0

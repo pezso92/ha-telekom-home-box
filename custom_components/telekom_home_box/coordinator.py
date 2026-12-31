@@ -23,6 +23,7 @@ from sagemcom_api.exceptions import (
 from .api import GatewayLoginUnconfirmed, GatewaySessionInterrupted, fetch_readings
 from .const import DOMAIN
 from .metrics import GatewayData
+from .traffic import TrafficRateTracker
 
 _LOGGER = logging.getLogger(__name__)
 COOLDOWN = timedelta(minutes=10)
@@ -56,6 +57,7 @@ class HomeBoxCoordinator(DataUpdateCoordinator[GatewayData]):
         self._pause_reason: str | None = None
         self.cooldown_until: float | None = None
         self._cooldown_has_data = False
+        self._traffic = TrafficRateTracker()
 
     @property
     def readings_available(self) -> bool:
@@ -99,6 +101,7 @@ class HomeBoxCoordinator(DataUpdateCoordinator[GatewayData]):
             if self.paused == paused:
                 return
             self.paused = paused
+            self._traffic.reset()
             self._pause_reason = reason if paused else None
             self.cooldown_until = None
             self._cooldown_has_data = False
@@ -125,6 +128,7 @@ class HomeBoxCoordinator(DataUpdateCoordinator[GatewayData]):
         async with self._pause_lock:
             if self.paused:
                 return
+            self._traffic.reset()
             self.cooldown_until = self.hass.loop.time() + COOLDOWN.total_seconds()
             self._cooldown_has_data = fresh_data
             self.update_interval = COOLDOWN
@@ -150,9 +154,17 @@ class HomeBoxCoordinator(DataUpdateCoordinator[GatewayData]):
             async with self._access_lock:
                 if self.paused:
                     return self.data or self._empty_data()
-                result = await fetch_readings(
-                    data[CONF_HOST], data[CONF_USERNAME], data[CONF_PASSWORD], data[CONF_SSL]
-                )
+                completed = False
+                try:
+                    result = await fetch_readings(
+                        data[CONF_HOST], data[CONF_USERNAME], data[CONF_PASSWORD], data[CONF_SSL]
+                    )
+                    completed = True
+                finally:
+                    if not completed:
+                        self._traffic.reset()
+                if not self.paused:
+                    result = self._traffic.update(result, self.hass.loop.time())
         except GatewaySessionInterrupted:
             # A displaced session may belong to a person using the web interface.
             await self.async_set_paused(True, reason="interrupted")
