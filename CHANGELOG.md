@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.12
+
+- Add primary WAN download and upload rate sensors. Rates are averages between successful counter samples and cover the primary WAN only. Daily counters are used when totals are unavailable.
+- Add WAN transition events for router-reported primary, mobile backup and offline states. Brief transitions between polls may be missed.
+- Add advisory optical signal degradation monitoring with a rolling median baseline, hysteresis and tolerance for short polling failures. Slow degradation can escape the trend check; the absolute quality sensor remains available when thresholds are reported.
+- Add Hungarian and English documentation and regression tests.
+
+These features have not yet been verified on a physical 5670 V2. Router-reported WAN state does not establish internet reachability.
+
 ## 0.1.11
 
 - Redact recognizable IP and MAC addresses from interface names and entity identifiers.
