@@ -23,6 +23,7 @@ from sagemcom_api.exceptions import (
 from .api import GatewayLoginUnconfirmed, GatewaySessionInterrupted, fetch_readings
 from .const import DOMAIN
 from .metrics import GatewayData
+from .optical_trend import OpticalTrendTracker
 from .traffic import TrafficRateTracker
 
 _LOGGER = logging.getLogger(__name__)
@@ -58,6 +59,9 @@ class HomeBoxCoordinator(DataUpdateCoordinator[GatewayData]):
         self.cooldown_until: float | None = None
         self._cooldown_has_data = False
         self._traffic = TrafficRateTracker()
+        self._optical_trend = OpticalTrendTracker(
+            3 * interval.total_seconds() + COOLDOWN.total_seconds() + 120
+        )
         self.last_wan_seen: float | None = None
         self.previous_wan_seen: float | None = None
 
@@ -104,6 +108,7 @@ class HomeBoxCoordinator(DataUpdateCoordinator[GatewayData]):
                 return
             self.paused = paused
             self._traffic.reset()
+            self._optical_trend.reset()
             self.last_wan_seen = self.previous_wan_seen = None
             self._pause_reason = reason if paused else None
             self.cooldown_until = None
@@ -176,6 +181,7 @@ class HomeBoxCoordinator(DataUpdateCoordinator[GatewayData]):
                     if self.last_wan_seen is None:
                         self.previous_wan_seen = None
                     result = self._traffic.update(result, now)
+                    result = self._optical_trend.update(result, now)
         except GatewaySessionInterrupted:
             # A displaced session may belong to a person using the web interface.
             await self.async_set_paused(True, reason="interrupted")

@@ -836,3 +836,38 @@ async def test_wan_transition_after_short_poll_failure(hass, gateway, cooldown):
     await coordinator.async_refresh()
     await hass.async_block_till_done()
     assert hass.states.get(entity_id).attributes["event_type"] == "backup"
+
+
+async def test_optical_trend_problem_entity(hass, gateway):
+    """Expose a sustained optical drop and reset after pausing."""
+    entry, fetch = gateway
+    coordinator = entry.runtime_data
+    registry = entity_registry.async_get(hass)
+
+    def optical(level):
+        return build_readings(
+            500,
+            None,
+            [True],
+            {"optical": [{"alias": "PHY1", "status": "UP", "optical_signal_level": level}]},
+        )
+
+    now = hass.loop.time()
+    for i, level in enumerate((-20000, -20000, -20000, -22500, -22500)):
+        coordinator._optical_trend.update(
+            replace(fetch.return_value, readings=optical(level)), now - (5 - i) * 320
+        )
+    fetch.return_value = replace(fetch.return_value, readings=optical(-22500))
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    entity_id = registry.async_get_entity_id(
+        "binary_sensor", DOMAIN, f"{entry.unique_id}_optical_phy1_signal_degrading"
+    )
+    state = hass.states.get(entity_id)
+    assert state.state == "on"
+    assert state.attributes["device_class"] == "problem"
+
+    await coordinator.async_set_paused(True)
+    await coordinator.async_set_paused(False)
+    await hass.async_block_till_done()
+    assert hass.states.get(entity_id).state == "unavailable"
