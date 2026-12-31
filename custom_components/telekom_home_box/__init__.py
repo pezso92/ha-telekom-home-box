@@ -11,7 +11,7 @@ from homeassistant.helpers.storage import Store
 from .const import DEFAULT_INTERVAL, DOMAIN
 from .coordinator import HomeBoxCoordinator, clear_access_issues
 
-PLATFORMS = ["sensor", "binary_sensor", "switch"]
+PLATFORMS = ["sensor", "binary_sensor", "switch", "event"]
 type HomeBoxConfigEntry = ConfigEntry[HomeBoxCoordinator]
 
 

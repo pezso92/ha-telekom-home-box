@@ -59,6 +59,11 @@
     }
   },
   "entity": {
+    "event": {
+      "wan_transition": {
+        "name": "WAN-kapcsolat változása"
+      }
+    },
     "sensor": {
       "uptime": {
         "name": "Üzemidő"

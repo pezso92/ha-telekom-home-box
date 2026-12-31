@@ -59,6 +59,11 @@
     }
   },
   "entity": {
+    "event": {
+      "wan_transition": {
+        "name": "WAN connection change"
+      }
+    },
     "sensor": {
       "uptime": {
         "name": "Uptime"

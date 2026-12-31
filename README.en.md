@@ -57,6 +57,8 @@ Add the [compact example card](docs/dashboard.yaml) as a manual card using the c
 
 To see device names, enable **Connected device details** on the integration's device page. It is disabled by default. The list includes active devices when activity is reported. Names and connection types depend on the firmware. The sensor does not expose separate IP or MAC address fields. Recognizable IP and MAC addresses in names are redacted, including common hyphenated and underscored IP forms. Detection is best effort and may also mask parts of names. Names are visible in current HA state, and the `devices` attribute is excluded from Recorder. Other HA users and integrations listening to state changes may access the current list.
 
+The **WAN connection change** event entity can trigger automations. Event types `primary`, `backup` and `offline` identify the new state. Attributes contain the previous and new state. The first known reading after startup, a pause or an unknown state establishes a baseline without emitting an event. Router-reported state does not establish internet reachability.
+
 ## Using the router web interface
 
 Some 5670 firmware versions allow only one session. A web login can interrupt a Home Assistant poll.
