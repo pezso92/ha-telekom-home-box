@@ -116,6 +116,7 @@ class GatewayData:
     logout_confirmed: bool = True
     hosts: tuple[ConnectedHost, ...] | None = dataclass_field(default=None, repr=False)
     system_probe: dict[str, Any] = dataclass_field(default_factory=dict, repr=False)
+    traffic_sample_time: float | None = dataclass_field(default=None, repr=False, compare=False)
 
 
 def number(value: Any) -> float | None:

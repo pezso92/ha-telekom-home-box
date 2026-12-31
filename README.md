@@ -96,6 +96,12 @@ Az optikai vételi jelszintből interfészenként **jelromlás** problémaszenzo
 
 Szüneteltetés, lekérdezési hiba, újraindítás, leállt optikai kapcsolat vagy hosszú mérési szünet után a számítás újrakezdődik. A hosszú frissítési időköz miatt előfordulhat, hogy nincs elegendő mérés. A trend tájékoztató jellegű, és idővel visszaállhat akkor is, ha az alacsonyabb jelszint tartós marad. Az abszolút jelminőséget a router küszöbértékeiből számított külön érzékelő mutatja.
 
+### Optikai jel trendje
+
+Az optikai vételi jelszinthez elegendő mérés után jelromlás-problémaszenzor és alapból letiltott diagnosztikai jelszintcsökkenés-érzékelő készül. A számítás a 60 perces ablak első felének és utolsó három mintájának mediánját hasonlítja össze. A medián időpontjai között legalább 15 perc szükséges. A jelzés 2 dB csökkenésnél bekapcsol, 1 dB vagy kisebb csökkenésnél kikapcsol. Jelzéskor a kiinduló szint rögzül. 24 óra után az alap újraindul, így a tartósan alacsony új szinthez idővel alkalmazkodik.
+
+A 30 másodpercen belüli frissítés az előző mintát cseréli. Rövid lekérdezési hibák alatt a minták megmaradnak. Szüneteltetés, újraindítás, leállt optikai kapcsolat vagy hosszú mérési szünet után a számítás újrakezdődik. A megengedett szünet három frissítési időköz + 120 másodperc. 11 percnél hosszabb frissítési időköznél nem biztosítható elegendő minta. A trend lassú romlást kihagyhat, ezért az abszolút jelminőség külön érzékelőn látható.
+
 ## Kísérleti rendszeradatok
 
 Ha a firmware elérhetővé teszi a memóriaadatokat, az integráció az összes, szabad és használt memóriát KiB-ban, a használatot százalékban mutatja. A felhasznált memória az összes és a szabad memória különbsége. A gyorsítótár beszámítása firmware-függő, ezért ez a becslés magasabb lehet. Az 1, 5 és 15 perces terhelési átlag dimenzió nélküli érték. Az 5 és 15 perces szenzor, valamint a CPU-kihasználtság alapból letiltott.

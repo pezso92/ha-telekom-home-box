@@ -96,6 +96,12 @@ When enough readings are available, each optical interface gets a **signal degra
 
 A pause, failed poll, reboot, down optical link or long sampling gap resets the calculation. Long update intervals may leave too few samples. The trend is advisory and can clear over time even if the lower signal level persists. A separate quality sensor uses the gateway's absolute thresholds.
 
+### Optical signal trend
+
+After enough readings, each optical interface gets a signal degradation problem sensor and a disabled-by-default diagnostic drop sensor. The calculation compares the medians of the first half and the last three samples in a 60-minute window, with at least 15 minutes between median timestamps. A 2 dB drop activates the warning and a drop of 1 dB or less clears it. The baseline is held during an alarm. After 24 hours it is reset to allow adaptation to a new level.
+
+Updates within 30 seconds replace the previous sample. Short polling failures retain samples. A pause, reboot, down optical link or a gap longer than three update intervals plus 120 seconds resets the calculation. Intervals longer than 11 minutes may leave too few samples. Slow degradation can escape this trend check. The separate quality sensor uses absolute thresholds.
+
 ## Experimental system readings
 
 When supported by the firmware, memory total, free and used are reported in KiB, with usage as a percentage. Used memory is total minus free. Depending on how the firmware accounts for cache, this estimate can be high. The 1-, 5- and 15-minute load averages are unitless. The 5- and 15-minute readings and CPU usage are disabled by default.

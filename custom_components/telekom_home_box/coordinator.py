@@ -59,12 +59,9 @@ class HomeBoxCoordinator(DataUpdateCoordinator[GatewayData]):
         self.cooldown_until: float | None = None
         self._cooldown_has_data = False
         self._traffic = TrafficRateTracker()
-        self._optical_trend = OpticalTrendTracker(interval.total_seconds() * 2)
-
-    def _reset_derived(self) -> None:
-        """Discard derived baselines after interrupted polling."""
-        self._traffic.reset()
-        self._optical_trend.reset()
+        self._optical_trend = OpticalTrendTracker(3 * interval.total_seconds() + 120)
+        self.last_wan_seen: float | None = None
+        self.previous_wan_seen: float | None = None
 
     @property
     def readings_available(self) -> bool:
@@ -108,7 +105,9 @@ class HomeBoxCoordinator(DataUpdateCoordinator[GatewayData]):
             if self.paused == paused:
                 return
             self.paused = paused
-            self._reset_derived()
+            self._traffic.reset()
+            self._optical_trend.reset()
+            self.last_wan_seen = self.previous_wan_seen = None
             self._pause_reason = reason if paused else None
             self.cooldown_until = None
             self._cooldown_has_data = False
@@ -135,7 +134,7 @@ class HomeBoxCoordinator(DataUpdateCoordinator[GatewayData]):
         async with self._pause_lock:
             if self.paused:
                 return
-            self._reset_derived()
+            self._traffic.reset()
             self.cooldown_until = self.hass.loop.time() + COOLDOWN.total_seconds()
             self._cooldown_has_data = fresh_data
             self.update_interval = COOLDOWN
@@ -169,9 +168,16 @@ class HomeBoxCoordinator(DataUpdateCoordinator[GatewayData]):
                     completed = True
                 finally:
                     if not completed:
-                        self._reset_derived()
+                        self._traffic.reset()
                 if not self.paused:
                     now = self.hass.loop.time()
+                    wan = result.readings.get("internet_connection")
+                    self.previous_wan_seen = self.last_wan_seen
+                    self.last_wan_seen = now if wan and wan.value in (
+                        "primary", "backup", "offline"
+                    ) else None
+                    if self.last_wan_seen is None:
+                        self.previous_wan_seen = None
                     result = self._traffic.update(result, now)
                     result = self._optical_trend.update(result, now)
         except GatewaySessionInterrupted:

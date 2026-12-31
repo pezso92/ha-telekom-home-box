@@ -10,6 +10,8 @@ from .metrics import GatewayData, Reading
 WINDOW = 3600
 MIN_SPAN = 900
 GROUP_SIZE = 3
+MIN_SAMPLE_INTERVAL = 30
+MAX_ALARM_AGE = 86400
 DROP_ON = 2.0
 DROP_OFF = 1.0
 
@@ -22,9 +24,9 @@ class OpticalTrendTracker:
         self.reset()
 
     def reset(self) -> None:
-        """Discard measurements after an interruption."""
+        """Discard measurements after a known interruption."""
         self._samples: dict[str, deque[tuple[float, float]]] = {}
-        self._degrading: dict[str, bool] = {}
+        self._alarms: dict[str, tuple[float, float]] = {}
         self._uptime: int | None = None
         self._reboots: int | None = None
 
@@ -60,29 +62,44 @@ class OpticalTrendTracker:
         }
         for key in self._samples.keys() - signals.keys():
             del self._samples[key]
-            self._degrading.pop(key, None)
+            self._alarms.pop(key, None)
 
         for key, signal in signals.items():
-            samples = self._samples.setdefault(key, deque(maxlen=128))
-            if samples and (now <= samples[-1][0] or now - samples[-1][0] > self._max_gap):
+            samples = self._samples.setdefault(key, deque(maxlen=256))
+            if samples and (now < samples[-1][0] or now - samples[-1][0] > self._max_gap):
                 samples.clear()
-                self._degrading.pop(key, None)
-            samples.append((now, signal.value))
+                self._alarms.pop(key, None)
+            if samples and now - samples[-1][0] < MIN_SAMPLE_INTERVAL:
+                samples[-1] = (samples[-1][0], signal.value)
+            else:
+                samples.append((now, signal.value))
+            alarm = self._alarms.get(key)
+            if alarm is not None and now - alarm[1] >= MAX_ALARM_AGE:
+                # A persistent new level becomes the next baseline after 24 hours.
+                self._alarms.pop(key)
+                samples.clear()
+                samples.append((now, signal.value))
+                alarm = None
             while samples and now - samples[0][0] > WINDOW:
                 samples.popleft()
             if len(samples) < 2 * GROUP_SIZE:
                 continue
             points = list(samples)
-            first, last = points[:GROUP_SIZE], points[-GROUP_SIZE:]
-            if median(t for t, _ in last) - median(t for t, _ in first) < MIN_SPAN:
-                continue
-            drop = max(0.0, median(v for _, v in first) - median(v for _, v in last))
-            degrading = self._degrading.get(key, False)
-            if drop >= DROP_ON:
-                degrading = True
-            elif drop <= DROP_OFF:
-                degrading = False
-            self._degrading[key] = degrading
+            first, last = points[: len(points) // 2], points[-GROUP_SIZE:]
+            recent = median(v for _, v in last)
+            if alarm is not None:
+                baseline = alarm[0]
+                if baseline - recent <= DROP_OFF:
+                    self._alarms.pop(key)
+                    alarm = None
+            else:
+                if median(t for t, _ in last) - median(t for t, _ in first) < MIN_SPAN:
+                    continue
+                baseline = median(v for _, v in first)
+                if baseline - recent >= DROP_ON:
+                    self._alarms[key] = (baseline, now)
+                    alarm = self._alarms[key]
+            drop = max(0.0, baseline - recent)
             prefix = key.removesuffix("_signal")
             drop_key = f"{prefix}_signal_drop"
             warning_key = f"{prefix}_signal_degrading"
@@ -99,7 +116,7 @@ class OpticalTrendTracker:
             readings[warning_key] = Reading(
                 warning_key,
                 "optical_signal_degrading",
-                degrading,
+                alarm is not None,
                 label=signal.label,
                 binary=True,
                 device_class="problem",
