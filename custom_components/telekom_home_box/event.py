@@ -62,10 +62,24 @@ class HomeBoxWanEvent(HomeBoxEntity, EventEntity):
 
     @callback
     def _handle_coordinator_update(self) -> None:
-        """Emit only transitions between consecutive known states."""
+        """Preserve the last known state across short polling failures."""
         current = self._wan_state()
         previous = self._previous
-        self._previous = current
+        max_gap = 600 + 2 * self.coordinator._poll_interval.total_seconds()
+        seen = self.coordinator.last_wan_seen
+        prior_seen = self.coordinator.previous_wan_seen
+        now = self.hass.loop.time()
+        if current is not None:
+            if prior_seen is None or now - prior_seen > max_gap:
+                previous = None
+            self._previous = current
+        elif (
+            self.coordinator.paused
+            or (self.coordinator.last_update_success and self.coordinator.readings_available)
+            or seen is None
+            or now - seen > max_gap
+        ):
+            self._previous = None
         if previous is not None and current is not None and current != previous:
             self._trigger_event(current, {"previous_state": previous, "new_state": current})
         super()._handle_coordinator_update()

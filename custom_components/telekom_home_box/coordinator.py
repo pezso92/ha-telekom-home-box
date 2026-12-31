@@ -58,6 +58,8 @@ class HomeBoxCoordinator(DataUpdateCoordinator[GatewayData]):
         self.cooldown_until: float | None = None
         self._cooldown_has_data = False
         self._traffic = TrafficRateTracker()
+        self.last_wan_seen: float | None = None
+        self.previous_wan_seen: float | None = None
 
     @property
     def readings_available(self) -> bool:
@@ -102,6 +104,7 @@ class HomeBoxCoordinator(DataUpdateCoordinator[GatewayData]):
                 return
             self.paused = paused
             self._traffic.reset()
+            self.last_wan_seen = self.previous_wan_seen = None
             self._pause_reason = reason if paused else None
             self.cooldown_until = None
             self._cooldown_has_data = False
@@ -164,7 +167,15 @@ class HomeBoxCoordinator(DataUpdateCoordinator[GatewayData]):
                     if not completed:
                         self._traffic.reset()
                 if not self.paused:
-                    result = self._traffic.update(result, self.hass.loop.time())
+                    now = self.hass.loop.time()
+                    wan = result.readings.get("internet_connection")
+                    self.previous_wan_seen = self.last_wan_seen
+                    self.last_wan_seen = now if wan and wan.value in (
+                        "primary", "backup", "offline"
+                    ) else None
+                    if self.last_wan_seen is None:
+                        self.previous_wan_seen = None
+                    result = self._traffic.update(result, now)
         except GatewaySessionInterrupted:
             # A displaced session may belong to a person using the web interface.
             await self.async_set_paused(True, reason="interrupted")

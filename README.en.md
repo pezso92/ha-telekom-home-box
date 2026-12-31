@@ -57,7 +57,7 @@ Add the [compact example card](docs/dashboard.yaml) as a manual card using the c
 
 To see device names, enable **Connected device details** on the integration's device page. It is disabled by default. The list includes active devices when activity is reported. Names and connection types depend on the firmware. The sensor does not expose separate IP or MAC address fields. Recognizable IP and MAC addresses in names are redacted, including common hyphenated and underscored IP forms. Detection is best effort and may also mask parts of names. Names are visible in current HA state, and the `devices` attribute is excluded from Recorder. Other HA users and integrations listening to state changes may access the current list.
 
-The **WAN connection change** event entity can trigger automations. Event types `primary`, `backup` and `offline` identify the new state. Attributes contain the previous and new state. The first known reading after startup, a pause or an unknown state establishes a baseline without emitting an event. Router-reported state does not establish internet reachability.
+The **WAN connection change** event entity can trigger automations. Event types `primary`, `backup` and `offline` identify the new state. Attributes contain the previous and new state. The first known reading after startup, a pause or a successfully read unknown state establishes a baseline without emitting an event. Short polling failures retain the previous state for up to 600 seconds plus twice the update interval. Brief transitions between polls may be missed. Router-reported state does not establish internet reachability.
 
 ## Using the router web interface
 
@@ -84,7 +84,7 @@ If an interface name contains a recognizable IP or MAC address, the integration 
 
 The integration uses SHA-512 authentication and read-only requests, and attempts to log out after each poll. Home Assistant stores the credentials in its configuration storage. HTTP is unencrypted on the local network, so use a trusted network. The integration does not send data to external services and does not store the gateway's public IP address.
 
-Primary WAN download and upload rates are averages calculated from total byte counters over two successful polls. At the default interval they cover about three minutes. A new baseline is required after a counter reset, reboot, pause, or WAN switch. These sensors do not measure mobile backup traffic.
+Primary WAN download and upload rates are averages calculated from byte counters over two successful polls. Daily counters are used when totals are absent. Midnight or a counter-source change requires a new baseline. Polls less than 30 seconds apart retain the previous baseline. At the default interval they cover about three minutes. A new baseline is required after a counter reset, reboot, pause, or WAN switch. These sensors do not measure mobile backup traffic.
 
 The default update interval is 180 seconds. You can set it to 60–3600 seconds in the integration options. Every poll logs in once, so do not make it shorter than you need.
 

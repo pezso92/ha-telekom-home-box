@@ -696,7 +696,11 @@ async def test_primary_wan_rate_entities_and_pause(hass, gateway):
     coordinator = entry.runtime_data
     registry = entity_registry.async_get(hass)
 
+    sample_time = 0
+
     def set_counters(received, sent):
+        nonlocal sample_time
+        sample_time += 60
         readings = build_readings(
             500,
             None,
@@ -711,7 +715,9 @@ async def test_primary_wan_rate_entities_and_pause(hass, gateway):
                 ]
             },
         )
-        fetch.return_value = replace(fetch.return_value, readings=readings)
+        fetch.return_value = replace(
+            fetch.return_value, readings=readings, traffic_sample_time=sample_time
+        )
 
     set_counters(1_000_000, 500_000)
     await coordinator.async_refresh()
@@ -787,3 +793,41 @@ async def test_wan_transition_events_ignore_unknown_and_pause(hass, gateway):
     state = hass.states.get(entity_id)
     assert state.attributes["event_type"] == "backup"
     assert state.attributes["previous_state"] == "primary"
+
+
+@pytest.mark.parametrize("cooldown", [False, True])
+async def test_wan_transition_after_short_poll_failure(hass, gateway, cooldown):
+    """Keep the last known WAN state through a short failed poll."""
+    entry, fetch = gateway
+    coordinator = entry.runtime_data
+    registry = entity_registry.async_get(hass)
+
+    def wan(primary, backup):
+        return build_readings(
+            500, None, [True],
+            {"internet": [
+                {"alias": "IP_DATA", "status": primary},
+                {"alias": "IP_BACKUP", "status": backup},
+            ]},
+        )
+
+    fetch.return_value = replace(fetch.return_value, readings=wan("UP", "DOWN"))
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    entity_id = registry.async_get_entity_id("event", DOMAIN, f"{entry.unique_id}_wan_transition")
+    if cooldown:
+        from custom_components.telekom_home_box.api import GatewayLoginUnconfirmed
+
+        fetch.side_effect = GatewayLoginUnconfirmed()
+    else:
+        fetch.side_effect = TimeoutError()
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get(entity_id).state == "unavailable"
+    fetch.side_effect = None
+    if coordinator.cooldown_until is not None:
+        coordinator.cooldown_until = hass.loop.time() - 1
+    fetch.return_value = replace(fetch.return_value, readings=wan("DOWN", "UP"))
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get(entity_id).attributes["event_type"] == "backup"

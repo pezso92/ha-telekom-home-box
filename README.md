@@ -57,7 +57,7 @@ Saját irányítópulthoz használhatod a [kompakt mintakártyát](docs/dashboar
 
 Az eszköznevekhez az integráció eszközoldalán engedélyezd a **Csatlakozott eszközök részletei** érzékelőt. Alapból ki van kapcsolva. A lista csak az aktív eszközöket tartalmazza, amennyiben a router közli az aktivitást. A név és a kapcsolattípus a firmware-től függően hiányozhat. Az érzékelő külön IP- vagy MAC-cím mezőt nem közöl. A névben felismert IP- és MAC-címeket kitakarja. A gyakori, kötőjeles és aláhúzásos IP-formákat is szűri. A felismerés nem teljes körű, és egyes névrészleteket is kitakarhat. A nevek a HA aktuális állapotában láthatók, a `devices` attribútumot a Recorder nem naplózza. A Home Assistant többi felhasználója és az állapotváltozásokat figyelő integrációk hozzáférhetnek az aktuális listához.
 
-A **WAN-kapcsolat változása** eseményentitás automatizmusokhoz használható. A `primary`, `backup` és `offline` eseménytípus az új állapotot jelzi. Az attribútumok az előző és az új állapotot tartalmazzák. Induláskor, szüneteltetéskor és ismeretlen állapot után az első ismert mérés csak új alapot állít be. A router által jelentett állapot nem igazolja az internet elérhetőségét.
+A **WAN-kapcsolat változása** eseményentitás automatizmusokhoz használható. A `primary`, `backup` és `offline` eseménytípus az új állapotot jelzi. Az attribútumok az előző és az új állapotot tartalmazzák. Induláskor, szüneteltetéskor és sikeresen beolvasott ismeretlen állapot után az első ismert mérés csak új alapot állít be. Rövid lekérdezési hibánál az előző állapot legfeljebb 600 másodperc + két frissítési időköz ideig megmarad. A két mérés közötti rövid váltásokat az integráció nem feltétlenül látja. A router által jelentett állapot nem igazolja az internet elérhetőségét.
 
 ## A router webes felületének használata
 
@@ -84,7 +84,7 @@ Az interfésznevekben felismert IP- vagy MAC-cím esetén az integráció elősz
 
 Az integráció SHA-512 belépést és csak olvasási kéréseket használ, majd minden lekérdezés után megpróbál kijelentkezni. A belépési adatokat a Home Assistant konfigurációs tárhelye tárolja. HTTP esetén a helyi kapcsolat titkosítatlan, ezért megbízható hálózaton használd. Az integráció nem küld adatot külső szolgáltatásnak, és a router nyilvános IP-címét nem tárolja.
 
-A sebesség az elsődleges WAN összesített bájtszámlálóinak különbségéből és az eltelt időből számított átlag. Az alapbeállítással körülbelül 3 perces átlagot mutat. Az első mérésnél, számláló-visszaállítás, újraindítás, szüneteltetés vagy WAN-váltás után új mérési pár szükséges. A mobil tartalék sebességét ez a két érzékelő nem méri.
+A sebesség az elsődleges WAN bájtszámlálóinak különbségéből és az eltelt időből számított átlag. Ha nincs összesített számláló, a napi számláló szolgál alapul. Éjfélkor vagy számlálótípus-váltáskor új mérési pár szükséges. A 30 másodpercnél sűrűbb frissítés megtartja az előző számítás alapját. Az alapbeállítással körülbelül 3 perces átlagot mutat. Az első mérésnél, számláló-visszaállítás, újraindítás, szüneteltetés vagy WAN-váltás után új mérési pár szükséges. A mobil tartalék sebességét ez a két érzékelő nem méri.
 
 Az alapértelmezett frissítési idő 180 másodperc. Az integráció beállításaiban 60–3600 másodperc közé állíthatod. Minden lekérdezés egy bejelentkezéssel jár, ezért ne állítsd a szükségesnél rövidebbre.
 
