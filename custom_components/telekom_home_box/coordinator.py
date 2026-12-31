@@ -59,7 +59,9 @@ class HomeBoxCoordinator(DataUpdateCoordinator[GatewayData]):
         self.cooldown_until: float | None = None
         self._cooldown_has_data = False
         self._traffic = TrafficRateTracker()
-        self._optical_trend = OpticalTrendTracker(3 * interval.total_seconds() + 120)
+        self._optical_trend = OpticalTrendTracker(
+            3 * interval.total_seconds() + COOLDOWN.total_seconds() + 120
+        )
         self.last_wan_seen: float | None = None
         self.previous_wan_seen: float | None = None
 

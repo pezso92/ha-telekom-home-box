@@ -815,6 +815,11 @@ async def test_wan_transition_after_short_poll_failure(hass, gateway, cooldown):
     await coordinator.async_refresh()
     await hass.async_block_till_done()
     entity_id = registry.async_get_entity_id("event", DOMAIN, f"{entry.unique_id}_wan_transition")
+    from datetime import timedelta
+
+    # Include login timeout, cooldown and the next poll at a short interval.
+    coordinator._poll_interval = timedelta(seconds=60)
+    coordinator.last_wan_seen = hass.loop.time() - 750
     if cooldown:
         from custom_components.telekom_home_box.api import GatewayLoginUnconfirmed
 

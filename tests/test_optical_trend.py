@@ -103,3 +103,17 @@ class OpticalTrendTests(TestCase):
             result = tracker.update(data, i * 180)
         self.assertIs(result.readings[WARNING].value, True)
         self.assertIs(result.readings["optical_phy2_signal_degrading"].value, False)
+
+    def test_alarm_survives_login_cooldown(self):
+        for interval in (60, 180):
+            with self.subTest(interval=interval):
+                tracker = OpticalTrendTracker(3 * interval + 600 + 120)
+                count = 1800 // interval
+                for i in range(count):
+                    tracker.update(sample(), i * interval)
+                for i in range(count, count + 3):
+                    result = tracker.update(sample(-23), i * interval)
+                self.assertIs(result.readings[WARNING].value, True)
+                last_time = (count + 2) * interval
+                result = tracker.update(sample(-23), last_time + 600 + 2 * interval + 120)
+                self.assertIs(result.readings[WARNING].value, True)
